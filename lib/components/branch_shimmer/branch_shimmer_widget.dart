@@ -13,9 +13,6 @@ import 'package:provider/provider.dart';
 import 'branch_shimmer_model.dart';
 export 'branch_shimmer_model.dart';
 
-/// Placeholder branch cards, shimmering while the branches load.
-///
-/// Same cards as the Branches page.
 class BranchShimmerWidget extends StatefulWidget {
   const BranchShimmerWidget({super.key});
 

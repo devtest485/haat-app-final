@@ -13,9 +13,6 @@ import 'package:provider/provider.dart';
 import 'staff_shimmer_model.dart';
 export 'staff_shimmer_model.dart';
 
-/// Placeholder member rows, shimmering while the staff list loads.
-///
-/// Same sections and rows as the Staff page.
 class StaffShimmerWidget extends StatefulWidget {
   const StaffShimmerWidget({super.key});
 

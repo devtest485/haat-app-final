@@ -176,7 +176,10 @@ class _WalletBalanceState extends State<WalletBalance>
       final pendingChanged = previous.pending != next.pending;
       final currencyChanged = previous.currency != next.currency;
 
-      if (!availableChanged && !heldChanged && !pendingChanged && !currencyChanged) {
+      if (!availableChanged &&
+          !heldChanged &&
+          !pendingChanged &&
+          !currencyChanged) {
         _wallet = next;
         return;
       }
