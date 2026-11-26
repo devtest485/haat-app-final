@@ -12,6 +12,7 @@ import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:uuid/uuid.dart';
 
+import '/custom_code/access_ui.dart' show holds, languageNow, tr;
 import '/custom_code/api_result.dart';
 import '/custom_code/auth_session.dart';
 import '/custom_code/bank_link_api.dart';
@@ -55,6 +56,10 @@ class _PayoutScreenState extends State<PayoutScreen> {
   WalletLine? _from;
   List<Payout>? _payouts;
 
+  /// How many payouts wait on an approver, when this person is one; null when they are
+  /// not, so nothing about approval is drawn for them.
+  int? _awaiting;
+
   /// The bank account the business has linked, when it has. Money goes there and the
   /// account is not typed; without one the screen asks for the account as it always did.
   LinkedBank? _linked;
@@ -87,6 +92,7 @@ class _PayoutScreenState extends State<PayoutScreen> {
     final wallet = await session.wallet.get();
     final payouts = await session.payouts.list();
     final linked = await session.bankLinks.linked();
+    final awaiting = await _countAwaiting();
     if (!mounted) return;
 
     setState(() {
@@ -100,6 +106,7 @@ class _PayoutScreenState extends State<PayoutScreen> {
         _from = keep ?? (_lines!.isEmpty ? null : _lines!.first);
       }
       if (payouts is ApiSuccess<List<Payout>>) _payouts = payouts.value;
+      _awaiting = awaiting;
       if (linked != null && linked.isNotEmpty) {
         _linked = linked.first;
         _bank.text = _linked!.label;
@@ -107,6 +114,23 @@ class _PayoutScreenState extends State<PayoutScreen> {
         _number.text = _linked!.accountNumber;
       }
     });
+  }
+
+  /// What is waiting for this person's yes or no, or null when they hold no approval
+  /// access. The same keys the server checks, so a person without them never sees it.
+  Future<int?> _countAwaiting() async {
+    if (!await holds('payout:approve')) return null;
+
+    final queue = await AuthSession.instance.payouts.awaitingApproval();
+
+    return queue is ApiSuccess<List<Payout>> ? queue.value.length : 0;
+  }
+
+  Future<void> _openApprovals() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const PayoutApprovalsScreen()),
+    );
+    if (mounted) await _load();
   }
 
   String get _currency => _from?.currency ?? 'SDG';
@@ -253,6 +277,10 @@ class _PayoutScreenState extends State<PayoutScreen> {
             if (_asked != null) ...[
               const SizedBox(height: 12),
               _askedCard(_asked!, theme),
+            ],
+            if (_awaiting != null) ...[
+              const SizedBox(height: 18),
+              _approvalsCard(_awaiting!),
             ],
             const SizedBox(height: 26),
             Text('Your payouts', style: _text(16, weight: FontWeight.w600)),
@@ -403,6 +431,42 @@ class _PayoutScreenState extends State<PayoutScreen> {
         child: Text(text, style: _text(13, color: color)),
       );
 
+  /// The way into the approver's queue, for people who hold `payout:approve`.
+  Widget _approvalsCard(int waiting) => GestureDetector(
+        onTap: _openApprovals,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('Payout approvals', 'الموافقة على التحويلات'),
+                        style: _text(15, weight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text(
+                      waiting == 0
+                          ? tr('Nothing is waiting for you.',
+                              'لا يوجد ما ينتظرك.')
+                          : tr('$waiting waiting for your approval',
+                              '$waiting بانتظار موافقتك'),
+                      style: _text(12, color: const Color(0x99000000)),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded,
+                  color: Color(0x73000000), size: 22),
+            ],
+          ),
+        ),
+      );
+
   Widget _askedCard(Payout payout, FlutterFlowTheme theme) => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
@@ -423,7 +487,9 @@ class _PayoutScreenState extends State<PayoutScreen> {
               style: _text(13),
             ),
             Text(
-              'To ${payout.bankName} ${payout.maskedAccount}. HAAT will send it and record the bank’s reference.',
+              payout.awaitsApproval
+                  ? 'To ${payout.bankName} ${payout.maskedAccount}. It is waiting for somebody else on your team to approve it, and then HAAT will send it. You can still cancel it until then.'
+                  : 'To ${payout.bankName} ${payout.maskedAccount}. HAAT will send it and record the bank’s reference.',
               style: _text(13, color: const Color(0x99000000)),
             ),
           ],
@@ -470,7 +536,8 @@ class _PayoutScreenState extends State<PayoutScreen> {
                     if (payout.bankReference != null)
                       Text('Ref ${payout.bankReference}',
                           style: _text(12, color: const Color(0x99000000))),
-                    if (payout.reason != null)
+                    if (payout.reason != null &&
+                        payout.approval != PayoutApproval.declined)
                       Text(payout.reason!,
                           style: _text(12, color: theme.error)),
                   ],
@@ -480,6 +547,11 @@ class _PayoutScreenState extends State<PayoutScreen> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   _statusPill(payout.status, theme),
+                  if (approvalBadge(payout, languageNow) case final badge?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: _approvalPill(payout, badge, theme),
+                    ),
                   if (payout.status == PayoutStatus.requested)
                     TextButton(
                       onPressed: () => _cancel(payout),
@@ -492,6 +564,30 @@ class _PayoutScreenState extends State<PayoutScreen> {
           ),
         ),
     ];
+  }
+
+  /// The approval's own tag under the status: amber while it waits, green once approved,
+  /// red when declined, with the decline reason in it.
+  Widget _approvalPill(Payout payout, String text, FlutterFlowTheme theme) {
+    final color = switch (payout.approval) {
+      PayoutApproval.approved => theme.success,
+      PayoutApproval.declined => theme.error,
+      _ => const Color(0xFFB7791F),
+    };
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 170),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(text,
+            textAlign: TextAlign.end,
+            style: _text(12, weight: FontWeight.w600, color: color)),
+      ),
+    );
   }
 
   Widget _statusPill(PayoutStatus status, FlutterFlowTheme theme) {

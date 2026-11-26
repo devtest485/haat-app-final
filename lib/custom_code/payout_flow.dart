@@ -167,6 +167,9 @@ class PayoutFlow {
       _line('Reference number', _short(payout.id)),
       _line('Receiver Name', label),
       _line('Date & Time', _when(payout.requestedAt)),
+      // When the business has its own approver, HAAT does not see the payout until
+      // somebody else on the team has said yes.
+      if (payout.awaitsApproval) _line('Approval', 'Waiting for your team'),
     ];
 
     return {
@@ -218,7 +221,8 @@ class PayoutFlow {
       if (payout.status == PayoutStatus.paid) {
         final lines = [
           for (final line in (given['details'] as List? ?? const []))
-            if (line is Map) Map<String, dynamic>.from(line),
+            if (line is Map && line['label'] != 'Approval')
+              Map<String, dynamic>.from(line),
           if (payout.bankReference != null)
             {'label': 'Bank reference', 'value': payout.bankReference!},
         ];
@@ -242,7 +246,9 @@ class PayoutFlow {
               : payout.reason!.trim());
       final lines = [
         for (final line in (given['details'] as List? ?? const []))
-          if (line is Map && line['label'] != 'Reason')
+          if (line is Map &&
+              line['label'] != 'Reason' &&
+              line['label'] != 'Approval')
             Map<String, dynamic>.from(line),
         {'label': 'Reason', 'value': reason},
       ];

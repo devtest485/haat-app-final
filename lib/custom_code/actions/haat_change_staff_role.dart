@@ -9,6 +9,7 @@ import 'package:flutter/material.dart' hide RepeatMode;
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
 
 import '/backend/api_requests/api_calls.dart';
+import '/custom_code/auth_session.dart';
 
 Future haatChangeStaffRole(BuildContext context, dynamic member,
     List<dynamic>? roles, String? roleName) async {
@@ -19,13 +20,21 @@ Future haatChangeStaffRole(BuildContext context, dynamic member,
   }
   final userId = (member['userId'] ?? '').toString();
   final token = await haatAccessToken();
-  final assigned = await HaatAuthGroup.assignRoleCall
-      .call(bodyJsonJson: assignRoleBody(member, role), accessToken: token);
+  final language = AuthSession.instance.languageCode;
+  final assigned = await HaatAuthGroup.assignRoleCall.call(
+      bodyJsonJson: assignRoleBody(member, role),
+      accessToken: token,
+      language: language);
   if (!context.mounted) return;
   if (!assigned.succeeded) {
+    // The server's own words — including the refusal to give someone more than the
+    // person asking holds ("You can only grant permissions you hold yourself…").
+    final said = language == 'ar'
+        ? getJsonField(assigned.jsonBody, r'''$.message_ar''')
+        : null;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(HaatAuthGroup.assignRoleCall
-                .message(assigned.jsonBody)
+        content: Text((said ??
+                    HaatAuthGroup.assignRoleCall.message(assigned.jsonBody))
                 ?.toString() ??
             'The role could not be changed. Check your connection and try again.')));
     return;

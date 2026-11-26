@@ -117,6 +117,21 @@ class ApiClient {
         idempotencyKey: _uuid.v4(),
       );
 
+  Future<ApiResult<T>> put<T>(
+    String path, {
+    required T Function(ApiEnvelope) parse,
+    Map<String, dynamic>? body,
+    bool authenticated = true,
+  }) =>
+      _send(
+        method: 'PUT',
+        path: path,
+        body: body,
+        parse: parse,
+        authenticated: authenticated,
+        idempotencyKey: _uuid.v4(),
+      );
+
   Future<ApiResult<T>> _send<T>({
     required String method,
     required String path,
