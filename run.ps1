@@ -31,6 +31,12 @@ if (-not (Test-Path $ProjectDir)) {
 
 Set-Location $ProjectDir
 
+. (Join-Path $ProjectDir "flutter_env.ps1")
+if (-not (Use-CompatibleFlutter $ProjectDir)) {
+    Read-Host "Press Enter to exit"
+    exit 1
+}
+
 function Select-FromList {
     param([array]$Items, [scriptblock]$Label, [string]$Prompt = "Which number")
 

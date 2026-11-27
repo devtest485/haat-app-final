@@ -13,6 +13,12 @@ if (-not (Test-Path $ProjectDir)) {
 
 Set-Location $ProjectDir
 
+. (Join-Path $ProjectDir "flutter_env.ps1")
+if (-not (Use-CompatibleFlutter $ProjectDir)) {
+    Read-Host "Press Enter to exit"
+    exit 1
+}
+
 function Get-AdbPath {
     $cmd = Get-Command adb -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }

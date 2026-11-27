@@ -43,6 +43,10 @@ class FFAppState extends ChangeNotifier {
       _languageCode = prefs.getString('ff_languageCode') ?? _languageCode;
     });
     _safeInit(() {
+      final raw = prefs.getString('ff_signupCountry');
+      if (raw != null) _signupCountry = jsonDecode(raw);
+    });
+    _safeInit(() {
       _pendingMobile = prefs.getString('ff_pendingMobile') ?? _pendingMobile;
     });
     _safeInit(() {
@@ -357,6 +361,62 @@ class FFAppState extends ChangeNotifier {
     _bban = value;
   }
 
+  /// The linked bank account's number, spaced as the bank prints it — empty while no
+  /// account is linked. Written where the wallet is read; the line under the wallet
+  /// number and the Transfer sheet listen to it.
+  String _sibAccount = '';
+  String get sibAccount => _sibAccount;
+  set sibAccount(String value) {
+    _sibAccount = value;
+  }
+
+  /// Who the linked account is held by, as the bank has it.
+  String _sibHolder = '';
+  String get sibHolder => _sibHolder;
+  set sibHolder(String value) {
+    _sibHolder = value;
+  }
+
+  /// The bank's short name for the linked account, SIB, as the home screen labels it.
+  String _sibBank = '';
+  String get sibBank => _sibBank;
+  set sibBank(String value) {
+    _sibBank = value;
+  }
+
+  /// What the Link your SIB account screens carry from one to the next: the account or
+  /// customer number as typed, the phone in international form, where the code went, the
+  /// code itself while no SMS provider sends it, and what the bank holds to confirm.
+  String _saibNumber = '';
+  String get saibNumber => _saibNumber;
+  set saibNumber(String value) {
+    _saibNumber = value;
+  }
+
+  String _saibMobile = '';
+  String get saibMobile => _saibMobile;
+  set saibMobile(String value) {
+    _saibMobile = value;
+  }
+
+  String _saibMobileMasked = '';
+  String get saibMobileMasked => _saibMobileMasked;
+  set saibMobileMasked(String value) {
+    _saibMobileMasked = value;
+  }
+
+  String _saibDevCode = '';
+  String get saibDevCode => _saibDevCode;
+  set saibDevCode(String value) {
+    _saibDevCode = value;
+  }
+
+  dynamic _saibDetails;
+  dynamic get saibDetails => _saibDetails;
+  set saibDetails(dynamic value) {
+    _saibDetails = value;
+  }
+
   /// True once the statement has come back with at least one line.
   ///
   /// Written by the haatHasTransactions action, read by the empty screen of the
@@ -384,6 +444,33 @@ class FFAppState extends ChangeNotifier {
   dynamic get transferCountry => _transferCountry;
   set transferCountry(dynamic value) {
     _transferCountry = value;
+  }
+
+  /// The country the sign-up phone number belongs to, as the picker returned it.
+  ///
+  /// Kept on the phone, so signing in with the same number later is read under the same
+  /// country code. Empty means Pakistan, as the sign-up screen has always said.
+  dynamic _signupCountry;
+  dynamic get signupCountry => _signupCountry;
+  set signupCountry(dynamic value) {
+    _signupCountry = value;
+    prefs.setString('ff_signupCountry', jsonEncode(value));
+  }
+
+  /// The country the phone on the Link your SIB account screen belongs to. Empty means
+  /// Sudan, whose +249 that screen has always shown.
+  dynamic _saibCountry;
+  dynamic get saibCountry => _saibCountry;
+  set saibCountry(dynamic value) {
+    _saibCountry = value;
+  }
+
+  /// True when the Link your SIB account screens were opened from the Transfer sheet,
+  /// which draws them white; opened from the verification step they are black.
+  bool _saibLight = false;
+  bool get saibLight => _saibLight;
+  set saibLight(bool value) {
+    _saibLight = value;
   }
 
   /// Set by the recipient sheet when the merchant confirms the person; the send

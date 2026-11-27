@@ -51,3 +51,4 @@ app.*.map.json
 
 # APKs copied here by build_apk.ps1
 /dist/
+/android/build/
