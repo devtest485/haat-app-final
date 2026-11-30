@@ -190,24 +190,74 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
       title: widget.editing
           ? tr('Edit permissions', 'تعديل الصلاحيات')
           : tr('New custom role', 'دور مخصص جديد'),
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_error != null) ...[
+            AccessNotice(_error!, theme.error),
+            const SizedBox(height: 10),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr('${_selected.length} permissions',
+                          '${_selected.length} صلاحية'),
+                      style: inter(15, weight: FontWeight.w700),
+                    ),
+                    Text(
+                      _selected.isEmpty
+                          ? tr('Choose at least one', 'اختر واحدة على الأقل')
+                          : tr('selected', 'محددة'),
+                      style: inter(12, color: mutedInk),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              SizedBox(
+                width: 168,
+                child: AccessButton(
+                  _saving
+                      ? tr('Saving…', 'جارٍ الحفظ…')
+                      : widget.editing
+                          ? tr('Save', 'حفظ')
+                          : tr('Create role', 'إنشاء الدور'),
+                  onTap: _ready ? _save : null,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
       children: [
         if (widget.editing)
-          Text(
-            _template?.nameIn(languageNow) ?? '',
-            style: inter(16, weight: FontWeight.w600),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+            child: Text(
+              _template?.nameIn(languageNow) ?? '',
+              style: inter(22, weight: FontWeight.w700),
+            ),
           )
         else
-          Text(
-            _template == null
-                ? tr(
-                    'Choose what this role is called, how far it reaches and what it can do.',
-                    'اختر اسم الدور ومداه وما يمكنه فعله.')
-                : tr('A copy of ${_template!.name} that you can change.',
-                    'نسخة من ${_template!.nameIn(languageNow)} يمكنك تغييرها.'),
-            style: inter(13, color: mutedInk),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+            child: Text(
+              _template == null
+                  ? tr(
+                      'Choose what this role is called, how far it reaches and what it can do.',
+                      'اختر اسم الدور ومداه وما يمكنه فعله.')
+                  : tr('A copy of ${_template!.name} that you can change.',
+                      'نسخة من ${_template!.nameIn(languageNow)} يمكنك تغييرها.'),
+              style: inter(13.5, color: mutedInk),
+            ),
           ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         if (!widget.editing) ...[
+          _heading(tr('Details', 'التفاصيل')),
           AccessCard(children: [
             AccessLabel(tr('Name', 'الاسم')),
             AccessField(controller: _name, hint: 'Shift Lead'),
@@ -231,77 +281,103 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
               hint: tr('Leads the shop floor', 'يقود العمل في المتجر'),
             ),
           ]),
-          const SizedBox(height: 12),
-          AccessCard(children: [
-            AccessLabel(
-                tr('What this role can see', 'ما يمكن لهذا الدور رؤيته')),
-            for (final scope in _scopes) _scopeOption(scope, theme),
-            if (_scopes.isEmpty)
-              Text(tr('Loading…', 'جارٍ التحميل…'), style: inter(14)),
-          ]),
+          const SizedBox(height: 20),
+          _heading(tr('What this role can see', 'ما يمكن لهذا الدور رؤيته')),
+          if (_scopes.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(4),
+              child: Text(tr('Loading…', 'جارٍ التحميل…'), style: inter(14)),
+            )
+          else
+            for (final scope in _scopes) _scopeOption(scope),
           const SizedBox(height: 12),
         ],
         if (_loadError != null)
           AccessNotice(_loadError!, theme.error)
         else if (catalogue == null)
-          Text(tr('Loading…', 'جارٍ التحميل…'), style: inter(14))
+          Padding(
+            padding: const EdgeInsets.all(4),
+            child: Text(tr('Loading…', 'جارٍ التحميل…'), style: inter(14)),
+          )
         else
           ..._permissionGroups(catalogue, theme),
-        if (_error != null) ...[
-          const SizedBox(height: 12),
-          AccessNotice(_error!, theme.error),
-        ],
-        const SizedBox(height: 18),
-        AccessButton(
-          _saving
-              ? tr('Saving…', 'جارٍ الحفظ…')
-              : widget.editing
-                  ? tr('Save', 'حفظ')
-                  : tr('Create role', 'إنشاء الدور'),
-          onTap: _ready ? _save : null,
-        ),
       ],
     );
   }
 
-  Widget _scopeOption(AccessScope scope, FlutterFlowTheme theme) {
+  Widget _heading(String text, {String? trailing}) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(text, style: inter(16, weight: FontWeight.w700)),
+            ),
+            if (trailing != null)
+              Text(trailing,
+                  style: inter(12, weight: FontWeight.w600, color: mutedInk)),
+          ],
+        ),
+      );
+
+  Widget _scopeOption(AccessScope scope) {
     final picked = scope.key == _scope;
 
-    return GestureDetector(
-      onTap: () => setState(() => _scope = scope.key),
-      child: Container(
-        width: double.infinity,
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: picked ? theme.alternate : fieldFill,
-          border: Border.all(
-            color: picked ? const Color(0xFF00DA76) : Colors.transparent,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: picked ? Colors.black : hairline,
+            width: picked ? 1.6 : 1,
           ),
-          borderRadius: BorderRadius.circular(12),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              picked ? Icons.radio_button_checked : Icons.radio_button_off,
-              size: 20,
-              color: picked ? Colors.black : const Color(0x73000000),
+        child: InkWell(
+          customBorder:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          onTap: () => setState(() => _scope = scope.key),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: picked ? Colors.black : Colors.transparent,
+                      border: Border.all(
+                        color: picked ? Colors.black : const Color(0x40000000),
+                        width: 1.6,
+                      ),
+                    ),
+                    child: picked
+                        ? const Icon(Icons.check_rounded,
+                            size: 14, color: Colors.white)
+                        : null,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(scope.nameIn(languageNow),
+                          style: inter(15, weight: FontWeight.w600)),
+                      const SizedBox(height: 3),
+                      Text(scope.descriptionIn(languageNow),
+                          style: inter(12.5, color: mutedInk)),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(scope.nameIn(languageNow),
-                      style: inter(14, weight: FontWeight.w600)),
-                  const SizedBox(height: 2),
-                  Text(scope.descriptionIn(languageNow),
-                      style: inter(12, color: mutedInk)),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -311,58 +387,118 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
       List<PermissionInfo> catalogue, FlutterFlowTheme theme) {
     return [
       for (final group in groupPermissions(catalogue, languageNow)) ...[
-        Padding(
-          padding: const EdgeInsets.only(top: 6, bottom: 8),
-          child: Text(group.title, style: inter(15, weight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        _heading(
+          group.title,
+          trailing: tr(
+            '${_countOn(group)} of ${_countAll(group)}',
+            '${_countOn(group)} من ${_countAll(group)}',
+          ),
         ),
         for (final section in group.sections) ...[
           AccessCard(children: [
-            AccessLabel(section.title),
-            for (final permission in section.permissions)
-              _permissionRow(permission, theme),
+            _sectionHeader(section),
+            for (var i = 0; i < section.permissions.length; i++) ...[
+              if (i > 0)
+                const Divider(height: 1, thickness: 1, color: hairline),
+              _permissionRow(section.permissions[i], theme),
+            ],
           ]),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
         ],
       ],
     ];
+  }
+
+  int _countAll(PermissionGroup group) =>
+      group.sections.fold(0, (sum, s) => sum + s.permissions.length);
+
+  int _countOn(PermissionGroup group) => group.sections.fold(
+      0,
+      (sum, s) =>
+          sum + s.permissions.where((p) => _selected.contains(p.key)).length);
+
+  /// The module's name, and one tap to turn on everything in it the person may grant, or
+  /// to clear it again.
+  Widget _sectionHeader(PermissionSection section) {
+    final grantable = [
+      for (final p in section.permissions)
+        if (_mayGrant(p.key)) p.key,
+    ];
+    final allOn = grantable.isNotEmpty && grantable.every(_selected.contains);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(section.title,
+                style: inter(13, weight: FontWeight.w600, color: mutedInk)),
+          ),
+          if (grantable.length > 1 && !_saving)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() {
+                allOn
+                    ? _selected.removeAll(grantable)
+                    : _selected.addAll(grantable);
+              }),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text(
+                  allOn ? tr('Clear', 'مسح') : tr('Select all', 'تحديد الكل'),
+                  style:
+                      inter(12.5, weight: FontWeight.w600, color: accentGreen),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _permissionRow(PermissionInfo permission, FlutterFlowTheme theme) {
     final on = _selected.contains(permission.key);
     final may = _mayGrant(permission.key);
 
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(permission.labelIn(languageNow),
-                  style: inter(14, weight: FontWeight.w500)),
-              if (permission.sensitive || !may)
-                Text(
-                  !may
-                      ? tr('You do not hold this yourself',
-                          'أنت لا تملك هذه الصلاحية بنفسك')
-                      : tr('Sensitive', 'حساسة'),
-                  style: inter(11,
-                      color: !may ? theme.error : const Color(0xFFB7791F)),
-                ),
-            ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(permission.labelIn(languageNow),
+                    style: inter(14.5, weight: FontWeight.w500)),
+                if (permission.sensitive || !may)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      !may
+                          ? tr('You do not hold this yourself',
+                              'أنت لا تملك هذه الصلاحية بنفسك')
+                          : tr('Sensitive', 'حساسة'),
+                      style: inter(11.5,
+                          color: !may ? theme.error : const Color(0xFFB7791F)),
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-        Switch.adaptive(
-          value: on,
-          onChanged: may && !_saving
-              ? (value) => setState(() {
-                    value
-                        ? _selected.add(permission.key)
-                        : _selected.remove(permission.key);
-                  })
-              : null,
-          activeTrackColor: Colors.black,
-        ),
-      ],
+          Switch.adaptive(
+            value: on,
+            onChanged: may && !_saving
+                ? (value) => setState(() {
+                      value
+                          ? _selected.add(permission.key)
+                          : _selected.remove(permission.key);
+                    })
+                : null,
+            activeTrackColor: accentGreen,
+          ),
+        ],
+      ),
     );
   }
 }

@@ -357,6 +357,38 @@ String payLinkFor(String code) => '${ApiConfig.baseUrl}/p/$code';
 
 final _codeShape = RegExp(r'^[A-Za-z0-9]{6,12}$');
 
+/// What a username is: the shape the server accepts for a handle.
+final _usernameShape = RegExp(r'^[a-z0-9._]{3,30}$');
+
+/// The standing QR of the person [username]: it carries the username and nothing else,
+/// so it is the same every time it is drawn. Who it names, and whether they can be paid,
+/// come from HAAT when it is scanned.
+String personLinkFor(String username) =>
+    'haat://haat.com/u/${username.trim().toLowerCase()}';
+
+/// The username in a person's QR (`haat://haat.com/u/amna.fabrics`) or in the same
+/// address as a phone hands it over, which may be the path alone (`/u/amna.fabrics`).
+/// Null for anything else, so another app's QR is never mistaken for a person.
+///
+/// With [pathOnly] false — scanning — the address must be HAAT's own; with it true, an
+/// address with no scheme is taken too, as Android passes a deep link on.
+String? personUsernameFrom(String? scanned, {bool pathOnly = false}) {
+  final uri = Uri.tryParse(scanned?.trim() ?? '');
+  if (uri == null) return null;
+
+  final scheme = uri.scheme.toLowerCase();
+  final ours = scheme == 'haat' ||
+      (scheme == 'https' && uri.host == Uri.tryParse(ApiConfig.baseUrl)?.host) ||
+      (pathOnly && scheme.isEmpty);
+  if (!ours) return null;
+
+  final segments = uri.pathSegments.where((part) => part.isNotEmpty).toList();
+  if (segments.length < 2 || segments[segments.length - 2] != 'u') return null;
+
+  final username = segments.last.toLowerCase();
+  return _usernameShape.hasMatch(username) ? username : null;
+}
+
 /// The code in something scanned or opened: a HAAT link (`…/p/CODE`, `…/pay/CODE`,
 /// `haat://haat.com/pay/CODE`) or a bare code. Null for anything else — a QR from
 /// another app, a website — so it is never mistaken for a payment.

@@ -32,9 +32,10 @@ class TeamToolsButton extends StatefulWidget {
 }
 
 class _Tool {
-  const _Tool(this.icon, this.title, this.subtitle, this.open);
+  const _Tool(this.icon, this.color, this.title, this.subtitle, this.open);
 
   final IconData icon;
+  final Color color;
   final String title;
   final String subtitle;
   final Widget Function() open;
@@ -60,6 +61,7 @@ class _TeamToolsButtonState extends State<TeamToolsButton> {
         if (_mine.contains('payout:approve'))
           _Tool(
             Icons.task_alt_rounded,
+            accentGreen,
             tr('Payout approvals', 'الموافقة على التحويلات'),
             tr('Approve or decline payouts your team asked for',
                 'وافق على تحويلات طلبها فريقك أو ارفضها'),
@@ -68,6 +70,7 @@ class _TeamToolsButtonState extends State<TeamToolsButton> {
         if (_mine.contains('audit_log:read'))
           _Tool(
             Icons.history_rounded,
+            const Color(0xFF2F5DA8),
             tr('Audit trail', 'سجل التدقيق'),
             tr('What your team has done', 'ما قام به فريقك'),
             () => const AuditTrailScreen(),
@@ -75,6 +78,7 @@ class _TeamToolsButtonState extends State<TeamToolsButton> {
         if (_mine.contains('role:read'))
           _Tool(
             Icons.payments_outlined,
+            const Color(0xFFB7791F),
             tr('Refund limits', 'حدود الاسترداد'),
             tr('The most each role can refund alone',
                 'أقصى مبلغ يمكن لكل دور استرداده بمفرده'),
@@ -83,6 +87,7 @@ class _TeamToolsButtonState extends State<TeamToolsButton> {
         if (_mine.contains('role:create'))
           _Tool(
             Icons.admin_panel_settings_outlined,
+            Colors.black,
             tr('New custom role', 'دور مخصص جديد'),
             tr('Choose what it can see and do', 'اختر ما يمكنه رؤيته وفعله'),
             () => const RoleEditorScreen(),
@@ -94,72 +99,60 @@ class _TeamToolsButtonState extends State<TeamToolsButton> {
     final chosen = await showModalBottomSheet<_Tool>(
       context: context,
       backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+      ),
       builder: (sheet) => Directionality(
         textDirection: readingDirection,
         child: Container(
           decoration: const BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(20),
-              topRight: Radius.circular(20),
+              topLeft: Radius.circular(28),
+              topRight: Radius.circular(28),
             ),
           ),
           child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Center(
                     child: Container(
-                      width: 36,
+                      width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: const Color(0x47000000),
+                        color: const Color(0x1F000000),
                         borderRadius: BorderRadius.circular(100),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  Text(tr('Team tools', 'أدوات الفريق'),
-                      style: inter(18, weight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  for (final tool in tools)
-                    InkWell(
-                      onTap: () => Navigator.of(sheet).pop(tool),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFF1F1F1),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(tool.icon, size: 18),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(tool.title,
-                                      style:
-                                          inter(14, weight: FontWeight.w600)),
-                                  Text(tool.subtitle,
-                                      style: inter(12, color: mutedInk)),
-                                ],
-                              ),
-                            ),
-                            const Icon(Icons.chevron_right_rounded,
-                                size: 20, color: Color(0x73000000)),
-                          ],
+                  const SizedBox(height: 20),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(tr('Team tools', 'أدوات الفريق'),
+                            style: inter(22, weight: FontWeight.w700)),
+                        const SizedBox(height: 4),
+                        Text(
+                          tr('Approvals, roles and a record of what happened.',
+                              'الموافقات والأدوار وسجل لما حدث.'),
+                          style: inter(13, color: mutedInk),
                         ),
-                      ),
+                      ],
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  for (final tool in tools) ...[
+                    _ToolRow(
+                        tool: tool, onTap: () => Navigator.of(sheet).pop(tool)),
+                    const SizedBox(height: 10),
+                  ],
                 ],
               ),
             ),
@@ -189,6 +182,67 @@ class _TeamToolsButtonState extends State<TeamToolsButton> {
         Icons.more_horiz_rounded,
         color: widget.color ?? FlutterFlowTheme.of(context).primaryBackground,
         size: 24,
+      ),
+    );
+  }
+}
+
+/// One tool in the sheet: a tinted icon tile, what it is for, and a chevron that turns
+/// to face the way the page reads.
+class _ToolRow extends StatelessWidget {
+  const _ToolRow({required this.tool, required this.onTap});
+
+  final _Tool tool;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = languageNow == 'ar';
+
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: hairline),
+      ),
+      child: InkWell(
+        customBorder: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+        ),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: tool.color.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(tool.icon, size: 22, color: tool.color),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tool.title, style: inter(15, weight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text(tool.subtitle, style: inter(12.5, color: mutedInk)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+                size: 22,
+                color: const Color(0x66000000),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

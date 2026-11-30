@@ -143,7 +143,7 @@ class _StoreProfileWidgetState extends State<StoreProfileWidget> {
                             hoverColor: Colors.transparent,
                             highlightColor: Colors.transparent,
                             onTap: () async {
-                              await actions.haatOpenPayScanner(
+                              await actions.haatOpenMyQr(
                                 context,
                               );
                             },

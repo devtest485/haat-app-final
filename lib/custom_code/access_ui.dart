@@ -39,6 +39,8 @@ TextStyle inter(double size,
 
 const Color mutedInk = Color(0x99000000);
 const Color fieldFill = Color(0xFFF5F5F7);
+const Color hairline = Color(0xFFE8E8EC);
+const Color accentGreen = Color(0xFF00794A);
 
 /// A page of cards: the app bar, the page colour and pull-to-refresh, laid out the right
 /// way round for the language in use.
@@ -48,11 +50,15 @@ class AccessPage extends StatelessWidget {
     required this.title,
     required this.children,
     this.onRefresh,
+    this.bottom,
   });
 
   final String title;
   final List<Widget> children;
   final Future<void> Function()? onRefresh;
+
+  /// Pinned under the list, above the keyboard and the home bar: the page's main action.
+  final Widget? bottom;
 
   @override
   Widget build(BuildContext context) {
@@ -73,9 +79,30 @@ class AccessPage extends StatelessWidget {
           foregroundColor: Colors.black,
           title: Text(title, style: inter(18, weight: FontWeight.w600)),
         ),
-        body: onRefresh == null
-            ? list
-            : RefreshIndicator(onRefresh: onRefresh!, child: list),
+        body: Column(
+          children: [
+            Expanded(
+              child: onRefresh == null
+                  ? list
+                  : RefreshIndicator(onRefresh: onRefresh!, child: list),
+            ),
+            if (bottom != null)
+              Container(
+                width: double.infinity,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(top: BorderSide(color: hairline)),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: bottom,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -94,7 +121,8 @@ class AccessCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: hairline),
       ),
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: children),
@@ -273,6 +301,10 @@ class AccessField extends StatelessWidget {
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide.none,
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Colors.black, width: 1.4),
           ),
         ),
       );

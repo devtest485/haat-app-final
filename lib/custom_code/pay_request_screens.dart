@@ -9,6 +9,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '/custom_code/auth_session.dart';
 import '/custom_code/pay_request_api.dart';
 import '/custom_code/pay_request_flow.dart' show openPayRequest;
+import '/custom_code/send_to_person_screen.dart';
 import '/custom_code/tap_to_pay.dart' show openTapApproval, openTapReceipt;
 import '/flutter_flow/flutter_flow_util.dart';
 
@@ -31,11 +32,81 @@ TextStyle _type(
 
 // ══ Scanning ═══════════════════════════════════════════════════════════════════════
 
-/// The camera, looking for a HAAT payment QR.
+/// What a scanned QR was: another business's payment request, or a person's standing
+/// QR. Only HAAT's own are ever taken, and each carries a code or a username and
+/// nothing else — who is paid, and how much, come from HAAT on the next screen.
+class ScanResult {
+  const ScanResult.request(String this.code) : username = null;
+  const ScanResult.person(String this.username) : code = null;
+
+  final String? code;
+  final String? username;
+}
+
+/// [scanned] as a HAAT QR; null for anything else.
+ScanResult? scanResultFrom(String? scanned) {
+  final person = personUsernameFrom(scanned);
+  if (person != null) return ScanResult.person(person);
+
+  final code = payCodeFrom(scanned);
+  return code == null ? null : ScanResult.request(code);
+}
+
+/// Opens what was scanned: the approval page for a request, or the send screen for a
+/// person.
+void openScanned(BuildContext context, ScanResult result) {
+  final username = result.username;
+  if (username != null) {
+    openSendToPerson(context, username);
+    return;
+  }
+  openPayRequest(context, result.code!);
+}
+
+/// Asks for a photo and reads a HAAT QR out of it. Says so, and returns null, when
+/// there is none in the photo.
+Future<ScanResult?> readQrFromPhotos(BuildContext context) async {
+  final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
+  if (picked == null || !context.mounted) return null;
+
+  final reader = MobileScannerController(
+    formats: const [BarcodeFormat.qrCode],
+    autoStart: false,
+  );
+  BarcodeCapture? capture;
+  try {
+    capture = await reader.analyzeImage(
+      picked.path,
+      formats: const [BarcodeFormat.qrCode],
+    );
+  } catch (_) {
+    capture = null;
+  } finally {
+    unawaited(reader.dispose());
+  }
+  if (!context.mounted) return null;
+
+  for (final barcode in capture?.barcodes ?? const <Barcode>[]) {
+    final result = scanResultFrom(barcode.rawValue);
+    if (result != null) return result;
+  }
+
+  final found = capture?.barcodes.isNotEmpty ?? false;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Text(
+          found ? 'This isn’t a HAAT QR.' : 'No QR code found in that photo.'),
+    ));
+  return null;
+}
+
+/// The camera, looking for a HAAT QR: another business's payment request, or a person's
+/// standing QR.
 ///
-/// Opened from the QR button on the store profile. Only HAAT's own codes are taken —
-/// anything else is said to be not a HAAT request, and never opened — and the code is
-/// all that is read from it: who is paid and how much come from HAAT on the next screen.
+/// Opened from My QR. Only HAAT's own codes are taken — anything else is said to be not
+/// a HAAT QR, and never opened — and the code or username is all that is read from it:
+/// who is paid and how much come from HAAT on the next screen.
 class PayScannerScreen extends StatefulWidget {
   const PayScannerScreen({super.key});
 
@@ -73,21 +144,21 @@ class _PayScannerScreenState extends State<PayScannerScreen> {
     }
   }
 
-  /// Opens [scanned] when it is a HAAT request; says so when it is not.
+  /// Takes [scanned] when it is a HAAT QR; says so when it is not.
   bool _take(String? scanned) {
     if (_opened || scanned == null || scanned.trim().isEmpty) return false;
 
-    final code = payCodeFrom(scanned);
-    if (code == null) {
+    final result = scanResultFrom(scanned);
+    if (result == null) {
       // Read every few frames while it stays in view; said once until it goes.
-      if (_hint == null) _showHint('This isn’t a HAAT payment QR.');
+      if (_hint == null) _showHint('This isn’t a HAAT QR.');
       return false;
     }
 
     _opened = true;
     HapticFeedback.selectionClick();
     unawaited(_camera.stop());
-    Navigator.of(context).pop(code);
+    Navigator.of(context).pop(result);
     return true;
   }
 
@@ -160,7 +231,7 @@ class _PayScannerScreenState extends State<PayScannerScreen> {
                 duration: const Duration(milliseconds: 180),
                 child: _hint == null
                     ? Text(
-                        'Scan a HAAT payment QR',
+                        'Scan a HAAT QR to pay',
                         key: const ValueKey('help'),
                         textAlign: TextAlign.center,
                         style: _type(14, color: Colors.white),
@@ -414,8 +485,11 @@ class PayLinks with WidgetsBindingObserver {
     return payCodeFrom(segments.last);
   }
 
-  /// What [location] opens, as (`pay`, `tap` or `approve`, the code); null for none.
+  /// What [location] opens, as (`pay`, `tap`, `approve` or `person`, the code or the
+  /// username); null for none.
   static (String, String)? _linkIn(String? location) {
+    final person = personUsernameFrom(location, pathOnly: true);
+    if (person != null) return ('person', person);
     for (final kind in const ['tap', 'approve']) {
       final code = _codeIn(location, kinds: {kind});
       if (code != null) return (kind, code);
@@ -449,6 +523,8 @@ void _open(BuildContext context, String kind, String code) {
       openTapReceipt(context, code);
     case 'approve':
       openTapApproval(context, code);
+    case 'person':
+      openSendToPerson(context, code);
     default:
       openPayRequest(context, code);
   }
