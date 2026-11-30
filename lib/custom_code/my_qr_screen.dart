@@ -7,15 +7,12 @@ import '/app_state.dart';
 import '/custom_code/access_ui.dart' show readingDirection, tr;
 import '/custom_code/auth_session.dart';
 import '/custom_code/pay_request_api.dart' show personLinkFor;
-import '/custom_code/pay_request_flow.dart'
-    show PayRequestLogo, PayRequestQrView;
+import '/custom_code/pay_request_flow.dart' show PayRequestQrView;
 import '/custom_code/pay_request_screens.dart';
 
 const _ink = Color(0xFF111111);
 const _muted = Color(0xFF6B6B72);
 const _page = Color(0xFFF5F5F7);
-const _hairline = Color(0xFFE4E4E9);
-const _green = Color(0xFF00794A);
 
 TextStyle _type(
   double size, {
@@ -121,55 +118,71 @@ class _MyQrScreenState extends State<MyQrScreen> {
         value: SystemUiOverlayStyle.dark,
         child: Scaffold(
           backgroundColor: _page,
-          body: SafeArea(
-            child: Column(
-              children: [
-                _TopBar(title: tr('My QR', 'رمزي')),
-                Expanded(
-                  child: _loading
-                      ? const Center(
-                          child: SizedBox(
-                            width: 26,
-                            height: 26,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: _ink,
-                            ),
-                          ),
-                        )
-                      : username == null
-                          ? _NoUsername(onRetry: _load)
-                          : _QrBody(
-                              name: _name,
-                              username: username,
-                              logoUrl: _logoUrl,
-                            ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _PillButton(
-                          icon: Icons.qr_code_scanner_rounded,
-                          label: tr('Scan QR', 'مسح الرمز'),
-                          onTap: _scan,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _PillButton(
-                          icon: Icons.photo_library_outlined,
-                          label: tr('Upload QR', 'رفع الرمز'),
-                          onTap: _upload,
-                          quiet: true,
-                        ),
-                      ),
-                    ],
+          body: Stack(
+            children: [
+              // The same top image as the app's other pages.
+              Container(
+                width: double.infinity,
+                height: 162,
+                decoration: const BoxDecoration(
+                  image: DecorationImage(
+                    fit: BoxFit.cover,
+                    image: AssetImage('assets/images/GrayPageBg.png'),
                   ),
                 ),
-              ],
-            ),
+              ),
+              Column(
+                children: [
+                  _Header(title: tr('My QR', 'رمزي')),
+                  Expanded(
+                    child: _loading
+                        ? const Center(
+                            child: SizedBox(
+                              width: 26,
+                              height: 26,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: _ink,
+                              ),
+                            ),
+                          )
+                        : username == null
+                            ? _NoUsername(onRetry: _load)
+                            : _QrBody(
+                                name: _name,
+                                username: username,
+                                logoUrl: _logoUrl,
+                              ),
+                  ),
+                  SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _PillButton(
+                              icon: Icons.qr_code_scanner_rounded,
+                              label: tr('Scan QR', 'مسح الرمز'),
+                              onTap: _scan,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _PillButton(
+                              icon: Icons.photo_library_outlined,
+                              label: tr('Upload QR', 'رفع الرمز'),
+                              onTap: _upload,
+                              quiet: true,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -177,35 +190,75 @@ class _MyQrScreenState extends State<MyQrScreen> {
   }
 }
 
-class _TopBar extends StatelessWidget {
-  const _TopBar({required this.title});
+/// The back arrow and the centred title, over the page's top image.
+class _Header extends StatelessWidget {
+  const _Header({required this.title});
 
   final String title;
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        padding: const EdgeInsets.fromLTRB(17, 67, 17, 0),
         child: Row(
           children: [
-            Material(
-              color: Colors.white,
-              shape: const CircleBorder(side: BorderSide(color: _hairline)),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: () => Navigator.of(context).maybePop(),
-                child: const SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: Icon(Icons.arrow_back_rounded, size: 20, color: _ink),
-                ),
+            InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const SizedBox(
+                width: 24,
+                height: 24,
+                child: Icon(Icons.arrow_back_rounded, size: 24, color: _ink),
               ),
             ),
+            const SizedBox(width: 12),
             Expanded(
-              child: Text(title,
-                  textAlign: TextAlign.center,
-                  style: _type(16, weight: FontWeight.w600)),
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                style: _type(15, weight: FontWeight.w500, spacing: -0.15),
+              ),
             ),
-            const SizedBox(width: 40),
+            const SizedBox(width: 12),
+            const SizedBox(width: 24),
+          ],
+        ),
+      );
+}
+
+/// One white block of the page: a small label over a figure. Square-cornered, a few
+/// pixels from the next.
+class _Block extends StatelessWidget {
+  const _Block({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label.toUpperCase(),
+              style: _type(11, spacing: 0.55, height: 16 / 11),
+            ),
+            const SizedBox(height: 6),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                maxLines: 1,
+                textDirection: TextDirection.ltr,
+                style: _type(24,
+                    weight: FontWeight.w700, spacing: -0.6, height: 1.2),
+              ),
+            ),
           ],
         ),
       );
@@ -234,98 +287,45 @@ class _QrBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final qr = (width - 40 - 2 * 24 - 2 * 14).clamp(180.0, 248.0);
+    final qr = (width - 40 - 2 * 24).clamp(176.0, 216.0);
 
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 22),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(28),
-                border: Border.all(color: _hairline),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x0F111111),
-                    blurRadius: 24,
-                    offset: Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Column(
-                children: [
-                  PayRequestLogo(url: logoUrl, initials: _initials, size: 56),
-                  const SizedBox(height: 12),
-                  Text(
-                    name.isEmpty ? '@$username' : name,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: _type(19, weight: FontWeight.w700, height: 1.25),
-                  ),
-                  if (name.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text('@$username', style: _type(13, color: _muted)),
-                  ],
-                  const SizedBox(height: 20),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: _hairline),
-                    ),
-                    child: PayRequestQrView(
-                      size: qr,
-                      request: {
-                        'link': personLinkFor(username),
-                        'logoUrl': logoUrl,
-                        'initials': _initials,
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: const Color(0x1A00794A),
-                      borderRadius: BorderRadius.circular(100),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.lock_outline_rounded,
-                            size: 14, color: _green),
-                        const SizedBox(width: 6),
-                        Text(
-                          tr('Your QR · it never changes',
-                              'رمزك · لا يتغير أبدًا'),
-                          style: _type(12, weight: FontWeight.w600, color: _green),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 58, 20, 16),
+      child: Column(
+        children: [
+          SizedBox(
+            width: 220,
+            child: Text(
+              tr('Anyone on HAAT can scan this to send you money.',
+                  'يمكن لأي شخص على هات مسح هذا الرمز لإرسال المال إليك.'),
+              textAlign: TextAlign.center,
+              style: _type(14,
+                  weight: FontWeight.w400,
+                  color: const Color(0x73000000),
+                  height: 18 / 14),
             ),
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(
-                tr('Anyone on HAAT can scan this to send you money.',
-                    'يمكن لأي شخص على هات مسح هذا الرمز لإرسال المال إليك.'),
-                textAlign: TextAlign.center,
-                style: _type(13, color: _muted, height: 1.5),
-              ),
+          ),
+          const SizedBox(height: 40),
+          _Block(label: tr('Username', 'اسم المستخدم'), value: '@$username'),
+          const SizedBox(height: 4),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 36),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(4),
             ),
-          ],
-        ),
+            alignment: Alignment.center,
+            child: PayRequestQrView(
+              size: qr,
+              request: {
+                'link': personLinkFor(username),
+                'logoUrl': logoUrl,
+                'initials': _initials,
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -389,15 +389,13 @@ class _PillButton extends StatelessWidget {
     final onInk = quiet ? _ink : Colors.white;
 
     return Material(
-      color: quiet ? Colors.white : _ink,
-      shape: StadiumBorder(
-        side: quiet ? const BorderSide(color: _hairline) : BorderSide.none,
-      ),
+      color: quiet ? const Color(0x0D000000) : _ink,
+      shape: const StadiumBorder(),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onTap,
         child: SizedBox(
-          height: 52,
+          height: 50,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -408,7 +406,7 @@ class _PillButton extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: _type(14, weight: FontWeight.w600, color: onInk),
+                  style: _type(15, weight: FontWeight.w500, color: onInk),
                 ),
               ),
             ],

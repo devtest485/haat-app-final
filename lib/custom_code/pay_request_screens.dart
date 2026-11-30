@@ -252,39 +252,42 @@ class _PayScannerScreenState extends State<PayScannerScreen> {
               ),
             ),
             SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Back',
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
-                    ),
-                    Expanded(
-                      child: Text(
-                        'Scan to pay',
-                        textAlign: TextAlign.center,
-                        style: _type(15, color: Colors.white),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Back',
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const Icon(Icons.arrow_back, color: Colors.white),
                       ),
-                    ),
-                    ValueListenableBuilder<MobileScannerState>(
-                      valueListenable: _camera,
-                      builder: (context, state, _) {
-                        final on = state.torchState == TorchState.on;
-                        final usable =
-                            state.torchState != TorchState.unavailable;
-                        return IconButton(
-                          tooltip: on ? 'Turn torch off' : 'Turn torch on',
-                          onPressed: usable ? _camera.toggleTorch : null,
-                          icon: Icon(
-                            on ? Icons.flash_on : Icons.flash_off,
-                            color: usable ? Colors.white : Colors.white38,
-                          ),
-                        );
-                      },
-                    ),
-                  ],
+                      Expanded(
+                        child: Text(
+                          'Scan to pay',
+                          textAlign: TextAlign.center,
+                          style: _type(15, color: Colors.white),
+                        ),
+                      ),
+                      ValueListenableBuilder<MobileScannerState>(
+                        valueListenable: _camera,
+                        builder: (context, state, _) {
+                          final on = state.torchState == TorchState.on;
+                          final usable =
+                              state.torchState != TorchState.unavailable;
+                          return IconButton(
+                            tooltip: on ? 'Turn torch off' : 'Turn torch on',
+                            onPressed: usable ? _camera.toggleTorch : null,
+                            icon: Icon(
+                              on ? Icons.flash_on : Icons.flash_off,
+                              color: usable ? Colors.white : Colors.white38,
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
