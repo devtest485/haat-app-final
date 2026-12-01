@@ -117,3 +117,5 @@ export '/auth_flow/link_s_a_i_baccountjourney/s_a_i_b_confirmdetails/s_a_i_b_con
     show SAIBConfirmdetailsWidget;
 export '/auth_flow/link_s_a_i_baccountjourney/s_a_i_b_link/s_a_i_b_link_widget.dart'
     show SAIBLinkWidget;
+export '/home_screens/new_order_flow/invoice_details_page/invoice_details_page_widget.dart'
+    show InvoiceDetailsPageWidget;

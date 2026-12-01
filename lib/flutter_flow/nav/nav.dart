@@ -548,6 +548,16 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
           name: SAIBLinkWidget.routeName,
           path: SAIBLinkWidget.routePath,
           builder: (context, params) => SAIBLinkWidget(),
+        ),
+        FFRoute(
+          name: InvoiceDetailsPageWidget.routeName,
+          path: InvoiceDetailsPageWidget.routePath,
+          builder: (context, params) => InvoiceDetailsPageWidget(
+            amount: params.getParam(
+              'amount',
+              ParamType.String,
+            ),
+          ),
         )
       ].map((r) => r.toRoute(appStateNotifier)).toList(),
     );

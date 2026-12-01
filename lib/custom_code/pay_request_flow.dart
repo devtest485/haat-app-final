@@ -17,6 +17,7 @@ import '/custom_code/auth_session.dart';
 import '/custom_code/authorize_dialog.dart';
 import '/custom_code/pay_request_api.dart';
 import '/custom_code/payout_api.dart' show toMinor;
+import '/custom_code/sale_cart.dart';
 import '/custom_code/transfer_api.dart';
 import '/custom_code/wallet_api.dart';
 import '/custom_code/widgets/wallet_balance.dart';
@@ -142,6 +143,52 @@ Future<Map<String, dynamic>> confirmItsYou(
 /// is not made twice.
 final _createReferences = <String, String>{};
 
+/// Who the sale is billed to and when it is due, kept from the invoice page until the
+/// link page makes the request: a link made with a draft for its amount is an invoice.
+///
+/// A draft is for one amount and lasts two minutes, so a link made later, or for
+/// something else, is a plain link. It is kept until the invoice is made, so a retry
+/// after a refusal is still an invoice.
+class InvoiceDraft {
+  InvoiceDraft._(this.amount, this.customer, this.days) : _at = DateTime.now();
+
+  static InvoiceDraft? _draft;
+
+  final String amount;
+  final String customer;
+  final int days;
+  final DateTime _at;
+
+  /// The draft for [amount], or null when there is none, it is for another amount or
+  /// it is stale.
+  static InvoiceDraft? forAmount(String amount) {
+    final draft = _draft;
+    if (draft == null) return null;
+    final fresh = DateTime.now().difference(draft._at) < const Duration(minutes: 2);
+    return fresh && draft.amount == amount.trim() ? draft : null;
+  }
+
+  /// A sentence to show when [customer] cannot be billed, else an empty string, and the
+  /// draft is kept.
+  static String set(String? amount, String? customer, String? days) {
+    final name = (customer ?? '').trim();
+    if (name.length < 2) return 'Enter the customer’s name first.';
+    if (name.length > 120) return 'The customer’s name is too long.';
+    final due = int.tryParse(days ?? '') ?? 7;
+    _draft = InvoiceDraft._((amount ?? '').trim(), name, due.clamp(1, 365));
+    return '';
+  }
+
+  static void clear() => _draft = null;
+
+  /// The due day, `YYYY-MM-DD`, counted from today in Khartoum (UTC+2, no summer time).
+  String get dueDate {
+    final day = DateTime.now().toUtc().add(Duration(hours: 2, days: days));
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${day.year}-${two(day.month)}-${two(day.day)}';
+  }
+}
+
 /// Makes a one-time QR ([link] false) or payment link for [amount], as typed.
 ///
 /// Returns the request as the page keeps it — id, code, link, invoice, amount,
@@ -158,14 +205,31 @@ Future<Map<String, dynamic>> createPayRequest({
     return {'error': 'Enter an amount above zero first.'};
   }
 
-  final slot = '$link|$minor|$currency';
+  final invoice = link ? InvoiceDraft.forAmount(amount) : null;
+  final slot = '$link|$minor|$currency|${invoice?.customer}|${invoice?.days}';
   final reference = _createReferences[slot] ??= const Uuid().v4();
-  final created = await session.payRequests.create(
-    link: link,
-    amountMinor: minor,
-    currency: currency,
-    reference: reference,
-  );
+  final created = invoice == null
+      ? await session.payRequests.create(
+          link: link,
+          amountMinor: minor,
+          currency: currency,
+          reference: reference,
+        )
+      : await session.payRequests.createInvoice(
+          customerName: invoice.customer,
+          dueDate: invoice.dueDate,
+          // The cart's products when the sale was built from them, else one line.
+          lines: SaleCart.linesFor(minor) ??
+              [
+                {
+                  'description': 'Payment',
+                  'quantity': 1,
+                  'unitAmountMinor': minor.toString(),
+                },
+              ],
+          currency: currency,
+          reference: reference,
+        );
   if (created is! ApiSuccess<PaymentRequest>) {
     // Refused means nothing was made; the next try is a new request. A dropped
     // answer keeps the reference, so the retry finds the one already made.
@@ -173,6 +237,7 @@ Future<Map<String, dynamic>> createPayRequest({
     return {'error': created.messageIn(session.languageCode)};
   }
   _createReferences.remove(slot);
+  if (invoice != null) InvoiceDraft.clear();
 
   var logo = FFAppState().businessLogoUrl;
   if (logo.isEmpty) {

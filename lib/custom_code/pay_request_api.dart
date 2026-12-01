@@ -220,6 +220,30 @@ class PayRequestApi {
         parse: (envelope) => PaymentRequest.fromData(envelope.object),
       );
 
+  /// An invoice: [lines] billed to [customerName], due on [dueDate] (`YYYY-MM-DD`).
+  /// The total is the lines' sum, worked out by HAAT, and the number is the
+  /// business's next. Paid through its link, like a payment link.
+  Future<ApiResult<PaymentRequest>> createInvoice({
+    required String customerName,
+    required String dueDate,
+    required List<Map<String, dynamic>> lines,
+    required String currency,
+    required String reference,
+    String? note,
+  }) =>
+      _client.post(
+        '/invoices',
+        idempotencyKey: reference,
+        body: {
+          'customerName': customerName,
+          'dueDate': dueDate,
+          'currency': currency,
+          'lines': lines,
+          if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+        },
+        parse: (envelope) => PaymentRequest.fromData(envelope.object),
+      );
+
   /// A request for [amountMinor] to be paid to this business by whoever holds their
   /// phone to this one, approving it there. Lasts five minutes.
   Future<ApiResult<PaymentRequest>> createTap({
