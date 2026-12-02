@@ -44,26 +44,17 @@ class _BrandHeaderBackdropState extends State<BrandHeaderBackdrop> {
     return value == null ? _fallback : Color(0xFF000000 | value);
   }
 
-  /// The pattern in the brand's own hue: a deeper shade on a light colour (yellow gives
-  /// orange strokes), a lighter tint on a dark one (blue gives pale blue strokes). The
-  /// picture only supplies the shape and its fade; its alpha is boosted so the strokes read.
+  /// The pattern in the brand's own hue, 30% darker than the colour it sits on (never
+  /// white). The picture only supplies the shape and its fade; its alpha is boosted so
+  /// the strokes read.
   static ColorFilter _patternFilter(Color base) {
-    final Color tone;
-    if (base.computeLuminance() > 0.4) {
-      final hsl = HSLColor.fromColor(base);
-      tone = hsl
-          .withLightness((hsl.lightness * 0.7).clamp(0.0, 1.0))
-          .withSaturation((hsl.saturation * 1.1).clamp(0.0, 1.0))
-          .toColor();
-    } else {
-      tone = Color.lerp(base, Colors.white, 0.75)!;
-    }
+    final tone = Color.lerp(base, Colors.black, 0.3)!;
 
     return ColorFilter.matrix(<double>[
       0, 0, 0, 0, tone.r * 255, //
       0, 0, 0, 0, tone.g * 255,
       0, 0, 0, 0, tone.b * 255,
-      0, 0, 0, 2.2, 0,
+      0, 0, 0, 7, 0,
     ]);
   }
 

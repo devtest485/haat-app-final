@@ -114,11 +114,11 @@ class _StoreProfileWidgetState extends State<StoreProfileWidget> {
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: [
-                              Color(0x59000000),
+                              Color(0x66000000),
                               Colors.transparent,
                               Colors.black
                             ],
-                            stops: [0.0, 0.26, 0.87],
+                            stops: [0.0, 0.2, 0.6],
                             begin: AlignmentDirectional(0.0, -1.0),
                             end: AlignmentDirectional(0, 1.0),
                           ),
@@ -663,7 +663,7 @@ class _StoreProfileWidgetState extends State<StoreProfileWidget> {
                                             .bodyMedium
                                             .fontStyle,
                                       ),
-                                      color: Color(0x8CEBEBEB),
+                                      color: Color(0xE6FFFFFF),
                                       fontSize: 13.0,
                                       letterSpacing: 0.0,
                                       fontWeight: FontWeight.w300,

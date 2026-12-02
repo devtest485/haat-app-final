@@ -145,7 +145,7 @@ class _RoleAccessWidgetState extends State<RoleAccessWidget> {
                       ],
                     ),
                     Text(
-                      'Pick a role. Each role comes with the access below.',
+                      'Pick a role, or set each one.',
                       style: FlutterFlowTheme.of(context).bodyMedium.override(
                             font: GoogleFonts.montserrat(
                               fontWeight: FlutterFlowTheme.of(context)

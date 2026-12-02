@@ -14,11 +14,12 @@ import '/custom_code/access_ui.dart';
 import '/custom_code/api_result.dart';
 import '/custom_code/auth_session.dart';
 
-/// What the role picked in the Role & access sheet gives: how far it reaches, in plain
-/// words, and the permissions it allows, grouped as the server names them.
+/// What the role picked in the Role & access sheet gives: the permissions it allows,
+/// grouped as the server names them, one flat row each (name, the module it belongs to,
+/// and a switch showing whether the role has it).
 ///
-/// Read-only. A built-in role says so and offers a copy to customise; a custom role
-/// offers to change its permissions, to people who may. Both open the role editor.
+/// Read-only. A tap on a row opens the role editor for people who may change roles: the
+/// role itself when it is custom, a copy when it is built in.
 class RoleAccessDetails extends StatefulWidget {
   const RoleAccessDetails({
     super.key,
@@ -44,7 +45,6 @@ class RoleAccessDetails extends StatefulWidget {
 
 class _RoleAccessDetailsState extends State<RoleAccessDetails> {
   List<PermissionInfo>? _catalogue;
-  List<AccessScope> _scopes = const [];
   List<String> _mine = const [];
 
   @override
@@ -57,16 +57,13 @@ class _RoleAccessDetailsState extends State<RoleAccessDetails> {
     final access = AuthSession.instance.access;
     final results = await Future.wait([
       access.permissions(),
-      access.scopes(),
       access.mine(),
     ]);
     if (!mounted) return;
 
     setState(() {
       _catalogue = (results[0] as ApiResult<List<PermissionInfo>>).valueOrNull;
-      _scopes =
-          (results[1] as ApiResult<List<AccessScope>>).valueOrNull ?? const [];
-      _mine = (results[2] as ApiResult<List<String>>).valueOrNull ?? const [];
+      _mine = (results[1] as ApiResult<List<String>>).valueOrNull ?? const [];
     });
   }
 
@@ -95,86 +92,54 @@ class _RoleAccessDetailsState extends State<RoleAccessDetails> {
     if (role == null) return const SizedBox.shrink();
 
     final language = languageNow;
-    final scope = _scopes.where((s) => s.key == role.scope).firstOrNull;
     final granted = {...role.permissions};
     final groups =
         groupPermissions(_catalogue ?? const <PermissionInfo>[], language);
-    final mayCopy = _mine.contains('role:create');
-    final mayEdit = _mine.contains('role:update');
-    final mayChange = role.isSystem ? mayCopy : mayEdit;
+    final mayChange = role.isSystem
+        ? _mine.contains('role:create')
+        : _mine.contains('role:update');
 
     return Directionality(
       textDirection: readingDirection,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 10),
-          if (role.description.isNotEmpty)
-            Text(role.description, style: inter(13, color: mutedInk)),
-          if (scope != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: fieldFill,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AccessLabel(tr('Sees', 'يرى')),
-                  Text(scope.nameIn(language),
-                      style: inter(14, weight: FontWeight.w600)),
-                  const SizedBox(height: 2),
-                  Text(scope.descriptionIn(language),
-                      style: inter(12, color: mutedInk)),
-                ],
-              ),
-            ),
-          ],
-          if (role.isSystem) ...[
-            const SizedBox(height: 12),
-            Text(builtInRoleNote(language), style: inter(12, color: mutedInk)),
-            if (mayCopy)
-              _action(tr('Duplicate', 'نسخ'), () => _open(editing: false)),
-          ] else if (mayEdit) ...[
-            const SizedBox(height: 12),
-            _action(tr('Edit permissions', 'تعديل الصلاحيات'),
-                () => _open(editing: true)),
-          ],
-          const SizedBox(height: 16),
+          const SizedBox(height: 4),
           if (_catalogue == null)
-            Text(tr('Loading…', 'جارٍ التحميل…'), style: inter(13))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Text(tr('Loading…', 'جارٍ التحميل…'), style: inter(13)),
+            )
           else if (groups.isEmpty)
-            Text(tr('This role has no permissions.', 'ليس لهذا الدور صلاحيات.'),
-                style: inter(13, color: mutedInk)),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Text(
+                  tr('This role has no permissions.',
+                      'ليس لهذا الدور صلاحيات.'),
+                  style: inter(13, color: mutedInk)),
+            ),
           for (final group in groups) ...[
             Padding(
-              padding: const EdgeInsets.only(top: 8, bottom: 4),
-              child:
-                  Text(group.title, style: inter(16, weight: FontWeight.w700)),
+              padding: const EdgeInsets.only(top: 18, bottom: 6),
+              child: Text(group.title.toUpperCase(),
+                  style: inter(11.5, weight: FontWeight.w700, color: mutedInk)
+                      .copyWith(letterSpacing: 0.6)),
             ),
-            for (final section in group.sections) ...[
-              Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 2),
-                child: Text(section.title,
-                    style:
-                        inter(12, weight: FontWeight.w600, color: mutedInk)),
-              ),
-              for (var i = 0; i < section.permissions.length; i++) ...[
-                if (i > 0)
-                  const Divider(height: 1, thickness: 1, color: hairline),
+            const Divider(height: 1, thickness: 1, color: hairline),
+            for (final section in group.sections)
+              for (final permission in section.permissions) ...[
                 _permissionRow(
-                  section.permissions[i],
-                  on: granted.contains(section.permissions[i].key),
+                  permission,
+                  module: section.title,
+                  on: granted.contains(permission.key),
                   language: language,
-                  onTap: mayChange ? () => _open(editing: !role.isSystem) : null,
+                  onTap:
+                      mayChange ? () => _open(editing: !role.isSystem) : null,
                 ),
+                const Divider(height: 1, thickness: 1, color: hairline),
               ],
-            ],
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: 16),
         ],
       ),
     );
@@ -184,6 +149,7 @@ class _RoleAccessDetailsState extends State<RoleAccessDetails> {
   /// goes to the editor, where a copy (built-in) or the role itself can be changed.
   Widget _permissionRow(
     PermissionInfo permission, {
+    required String module,
     required bool on,
     required String language,
     required VoidCallback? onTap,
@@ -191,7 +157,7 @@ class _RoleAccessDetailsState extends State<RoleAccessDetails> {
       InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: const EdgeInsets.symmetric(vertical: 12),
           child: Row(
             children: [
               Expanded(
@@ -199,13 +165,13 @@ class _RoleAccessDetailsState extends State<RoleAccessDetails> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(permission.labelIn(language),
-                        style: inter(14, weight: FontWeight.w500)),
-                    if (permission.sensitive)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(tr('Sensitive', 'حساسة'),
-                            style: inter(11.5, color: const Color(0xFFB7791F))),
-                      ),
+                        style: inter(15, weight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text(
+                        permission.sensitive
+                            ? '$module · ${tr('Sensitive', 'حساسة')}'
+                            : module,
+                        style: inter(12.5, color: mutedInk)),
                   ],
                 ),
               ),
@@ -214,24 +180,6 @@ class _RoleAccessDetailsState extends State<RoleAccessDetails> {
                 child: AccessSwitch(value: on, onChanged: (_) {}),
               ),
             ],
-          ),
-        ),
-      );
-
-  Widget _action(String label, VoidCallback onTap) => Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: GestureDetector(
-            onTap: onTap,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.black),
-                borderRadius: BorderRadius.circular(100),
-              ),
-              child: Text(label, style: inter(13, weight: FontWeight.w600)),
-            ),
           ),
         ),
       );

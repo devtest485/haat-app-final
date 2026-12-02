@@ -53,6 +53,8 @@ export '/custom_code/actions/haat_delete_product.dart' show haatDeleteProduct;
 export '/custom_code/actions/haat_load_roles.dart' show haatLoadRoles;
 export '/custom_code/actions/haat_change_staff_role.dart'
     show haatChangeStaffRole;
+export '/custom_code/actions/haat_change_staff_branch.dart'
+    show haatChangeStaffBranch;
 export '/custom_code/actions/haat_business_summary.dart'
     show haatBusinessSummary;
 export '/custom_code/actions/haat_store_profile.dart' show haatStoreProfile;

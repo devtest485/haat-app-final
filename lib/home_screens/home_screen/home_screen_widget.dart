@@ -2051,6 +2051,15 @@ class _HomeScreenWidgetState extends State<HomeScreenWidget>
                                                   onTap: () async {
                                                     FFAppState().homeBusinessTab = false;
                                                     safeSetState(() {});
+                                                    // The rows only mount now; a controller left at 0 would keep them invisible.
+                                                    if (hasTransactionsTriggered) {
+                                                      SchedulerBinding.instance.addPostFrameCallback((_) {
+                                                        if (!mounted) return;
+                                                        animationsMap['transactionsOnActionTriggerAnimation']
+                                                            ?.controller
+                                                            .forward(from: 0.0);
+                                                      });
+                                                    }
                                                   },
                                                   child: Container(
                                                     width: 81.6,

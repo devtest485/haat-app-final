@@ -8,6 +8,7 @@ import 'dart:ui';
 import '/custom_code/actions/index.dart' as actions;
 import '/flutter_flow/custom_functions.dart' as functions;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -497,7 +498,26 @@ class _StaffMembersWidgetState extends State<StaffMembersWidget> {
                                                   ),
                                                 ),
                                               ),
-                                              Container(
+                                              Padding(
+                                                padding: EdgeInsetsDirectional.fromSTEB(13.0, 0.0, 13.0, 0.0),
+                                                child: Container(
+                                                  width: double.infinity,
+                                                  height: 1.0,
+                                                  color: Color(0xFFE3E3E3),
+                                                ),
+                                              ),
+                                              InkWell(
+                                                splashColor: Colors.transparent,
+                                                focusColor: Colors.transparent,
+                                                hoverColor: Colors.transparent,
+                                                highlightColor: Colors.transparent,
+                                                onTap: () async {
+                                                  if (!_model.canManage) return;
+                                                  final moved = await actions.haatChangeStaffBranch(
+                                                      context, widget!.member);
+                                                  if (moved == true) safeSetState(() {});
+                                                },
+                                                child: Container(
                                                 width: double.infinity,
                                                 height: 50.0,
                                                 decoration: BoxDecoration(),
@@ -597,8 +617,35 @@ class _StaffMembersWidgetState extends State<StaffMembersWidget> {
                                                     ],
                                                   ),
                                                 ),
+                                              )),
+                                              Padding(
+                                                padding: EdgeInsetsDirectional.fromSTEB(13.0, 0.0, 13.0, 0.0),
+                                                child: Container(
+                                                  width: double.infinity,
+                                                  height: 1.0,
+                                                  color: Color(0xFFE3E3E3),
+                                                ),
                                               ),
-                                              Container(
+                                              InkWell(
+                                                splashColor: Colors.transparent,
+                                                focusColor: Colors.transparent,
+                                                hoverColor: Colors.transparent,
+                                                highlightColor: Colors.transparent,
+                                                onTap: () async {
+                                                  final username = functions
+                                                          .notificationText(widget!.member!, 'username', '')
+                                                          ?.toString() ??
+                                                      '';
+                                                  if (username.isEmpty) return;
+                                                  await Clipboard.setData(ClipboardData(text: username));
+                                                  if (!context.mounted) return;
+                                                  ScaffoldMessenger.of(context)
+                                                    ..hideCurrentSnackBar()
+                                                    ..showSnackBar(SnackBar(
+                                                        duration: Duration(seconds: 2),
+                                                        content: Text('Username copied')));
+                                                },
+                                                child: Container(
                                                 width: double.infinity,
                                                 height: 50.0,
                                                 decoration: BoxDecoration(),
@@ -704,7 +751,7 @@ class _StaffMembersWidgetState extends State<StaffMembersWidget> {
                                                     ],
                                                   ),
                                                 ),
-                                              ),
+                                              )),
                                             ],
                                           ),
                                         ),
