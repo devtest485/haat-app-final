@@ -643,7 +643,7 @@ class _StoreProfileWidgetState extends State<StoreProfileWidget> {
                                 0.0, 16.0, 0.0, 0.0),
                             child: Container(
                               width: 287.0,
-                              height: 36.0,
+                              height: 46.0,
                               child: Text(
                                 valueOrDefault<String>(
                                   getJsonField(
@@ -681,7 +681,7 @@ class _StoreProfileWidgetState extends State<StoreProfileWidget> {
                     ),
                     Padding(
                       padding:
-                          EdgeInsetsDirectional.fromSTEB(6.0, 30.0, 6.0, 0.0),
+                          EdgeInsetsDirectional.fromSTEB(6.0, 20.0, 6.0, 0.0),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [

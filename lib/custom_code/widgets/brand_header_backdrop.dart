@@ -54,7 +54,7 @@ class _BrandHeaderBackdropState extends State<BrandHeaderBackdrop> {
       0, 0, 0, 0, tone.r * 255, //
       0, 0, 0, 0, tone.g * 255,
       0, 0, 0, 0, tone.b * 255,
-      0, 0, 0, 7, 0,
+      0, 0, 0, 2.6, 0,
     ]);
   }
 
