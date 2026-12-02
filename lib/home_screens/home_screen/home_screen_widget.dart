@@ -162,10 +162,9 @@ class _HomeScreenWidgetState extends State<HomeScreenWidget>
             duration: Duration(milliseconds: 4000),
             callback: (timer) async {
               if (_model.banners.length > 1) {
-                // Always the next page to the right: after the last banner the first one
-                // slides in from the right, it does not wind back through all of them.
                 await _model.pageViewController?.animateToPage(
-                  _model.pageViewCurrentIndex + 1,
+                  functions.nextPageIndex(
+                      _model.pageViewCurrentIndex, _model.banners.length),
                   duration: Duration(milliseconds: 500),
                   curve: Curves.ease,
                 );
@@ -570,7 +569,9 @@ class _HomeScreenWidgetState extends State<HomeScreenWidget>
                                                     highlightColor:
                                                         Colors.transparent,
                                                     onTap: () async {
-                                                      FFAppState().homeBusinessTab = true;
+                                                      FFAppState()
+                                                              .homeBusinessTab =
+                                                          true;
                                                       safeSetState(() {});
                                                       _model.tabSummary =
                                                           await actions
@@ -1592,8 +1593,11 @@ class _HomeScreenWidgetState extends State<HomeScreenWidget>
                                               ),
                                               child: Builder(
                                                 builder: (context) {
-                                                  final bannerItem =
-                                                      _model.banners.toList();
+                                                  final bannerItem = functions
+                                                      .loopBanners(_model
+                                                          .banners
+                                                          .toList())
+                                                      .toList();
 
                                                   return Container(
                                                     width: double.infinity,
@@ -1610,31 +1614,22 @@ class _HomeScreenWidgetState extends State<HomeScreenWidget>
                                                         controller: _model
                                                                 .pageViewController ??=
                                                             PageController(
-                                                                // Starts in the middle of a
-                                                                // very long loop of the same
-                                                                // banners, on the first one.
-                                                                initialPage: bannerItem
-                                                                            .length >
-                                                                        1
-                                                                    ? (5000 ~/
-                                                                            bannerItem
-                                                                                .length) *
-                                                                        bannerItem
-                                                                            .length
-                                                                    : 0),
+                                                                initialPage: max(
+                                                                    0,
+                                                                    min(
+                                                                        valueOrDefault<int>(
+                                                                          functions.loopStart(_model
+                                                                              .banners
+                                                                              .toList()),
+                                                                          0,
+                                                                        ),
+                                                                        bannerItem.length - 1))),
                                                         scrollDirection:
                                                             Axis.horizontal,
-                                                        itemCount: bannerItem
-                                                                    .length >
-                                                                1
-                                                            ? 10000
-                                                            : bannerItem.length,
+                                                        itemCount:
+                                                            bannerItem.length,
                                                         itemBuilder: (context,
-                                                            bannerPage) {
-                                                          final bannerItemIndex =
-                                                              bannerPage %
-                                                                  bannerItem
-                                                                      .length;
+                                                            bannerItemIndex) {
                                                           final bannerItemItem =
                                                               bannerItem[
                                                                   bannerItemIndex];
@@ -1669,8 +1664,11 @@ class _HomeScreenWidgetState extends State<HomeScreenWidget>
                                                                   dotCount: _model
                                                                       .banners
                                                                       .length,
-                                                                  activeIndex:
+                                                                  activeIndex: functions.loopIndex(
                                                                       bannerItemIndex,
+                                                                      _model
+                                                                          .banners
+                                                                          .length),
                                                                   onTap:
                                                                       () async {
                                                                     await actions
@@ -2049,16 +2047,24 @@ class _HomeScreenWidgetState extends State<HomeScreenWidget>
                                                   highlightColor:
                                                       Colors.transparent,
                                                   onTap: () async {
-                                                    FFAppState().homeBusinessTab = false;
+                                                    FFAppState()
+                                                            .homeBusinessTab =
+                                                        false;
                                                     safeSetState(() {});
-                                                    // The rows only mount now; a controller left at 0 would keep them invisible.
-                                                    if (hasTransactionsTriggered) {
-                                                      SchedulerBinding.instance.addPostFrameCallback((_) {
-                                                        if (!mounted) return;
-                                                        animationsMap['transactionsOnActionTriggerAnimation']
-                                                            ?.controller
-                                                            .forward(from: 0.0);
-                                                      });
+                                                    if (animationsMap[
+                                                            'transactionsOnActionTriggerAnimation'] !=
+                                                        null) {
+                                                      safeSetState(() =>
+                                                          hasTransactionsTriggered =
+                                                              true);
+                                                      SchedulerBinding.instance
+                                                          .addPostFrameCallback((_) async =>
+                                                              await animationsMap[
+                                                                      'transactionsOnActionTriggerAnimation']!
+                                                                  .controller
+                                                                  .forward(
+                                                                      from:
+                                                                          0.0));
                                                     }
                                                   },
                                                   child: Container(

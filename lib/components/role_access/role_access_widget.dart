@@ -1,5 +1,4 @@
 import '/flutter_flow/ff_builtin_enums.dart';
-import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/flutter_flow/flutter_flow_choice_chips.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -7,6 +6,7 @@ import '/flutter_flow/flutter_flow_widgets.dart';
 import '/flutter_flow/form_field_controller.dart';
 import 'dart:ui';
 import '/custom_code/actions/index.dart' as actions;
+import '/custom_code/widgets/index.dart' as custom_widgets;
 import '/flutter_flow/custom_functions.dart' as functions;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -186,6 +186,7 @@ class _RoleAccessWidgetState extends State<RoleAccessWidget> {
                         onChanged: (val) async {
                           safeSetState(
                               () => _model.choiceChipsValue = val?.firstOrNull);
+                          safeSetState(() {});
                         },
                         selectedChipStyle: ChipStyle(
                           backgroundColor: Color(0xFF00DA76),
@@ -261,14 +262,24 @@ class _RoleAccessWidgetState extends State<RoleAccessWidget> {
             ),
             Expanded(
               child: SingleChildScrollView(
-                child: custom_widgets.RoleAccessDetails(
-                  role: functions.roleByName(
-                      _model.roles.toList(), _model.choiceChipsValue),
-                  onChanged: () async {
-                    _model.loadedRoles = await actions.haatLoadRoles();
-                    _model.roles = _model.loadedRoles!.toList().cast<dynamic>();
-                    safeSetState(() {});
-                  },
+                child: Column(
+                  mainAxisSize: MainAxisSize.max,
+                  children: [
+                    Container(
+                      child: custom_widgets.RoleAccessDetails(
+                        role: functions.roleByName(
+                            _model.roles.toList(), _model.choiceChipsValue),
+                        onChanged: () async {
+                          _model.reloadedRoles = await actions.haatLoadRoles();
+                          _model.roles =
+                              _model.reloadedRoles!.toList().cast<dynamic>();
+                          safeSetState(() {});
+
+                          safeSetState(() {});
+                        },
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

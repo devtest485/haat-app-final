@@ -25,7 +25,7 @@ class RoleAccessDetails extends StatefulWidget {
     super.key,
     this.width,
     this.height,
-    required this.role,
+    this.role,
     this.onChanged,
   });
 
@@ -34,10 +34,10 @@ class RoleAccessDetails extends StatefulWidget {
 
   /// One role as the roles list gives it: a map with `name`, `scope`, `isSystem` and
   /// `permissions`. Null while nothing is picked.
-  final dynamic role;
+  final dynamic? role;
 
   /// Called after the role editor saved something, so the list can be read again.
-  final VoidCallback? onChanged;
+  final Future Function()? onChanged;
 
   @override
   State<RoleAccessDetails> createState() => _RoleAccessDetailsState();
@@ -77,7 +77,8 @@ class _RoleAccessDetailsState extends State<RoleAccessDetails> {
 
     final done = await Navigator.of(context).push<String>(
       MaterialPageRoute(
-        builder: (_) => RoleEditorScreen(template: role, editing: editing),
+        builder: (_) =>
+            RoleEditorScreen(template: widget.role, editing: editing),
       ),
     );
     if (done == null || !mounted) return;

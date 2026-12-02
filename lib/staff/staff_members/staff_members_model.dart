@@ -10,6 +10,7 @@ import '/flutter_flow/custom_functions.dart' as functions;
 import 'staff_members_widget.dart' show StaffMembersWidget;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
@@ -37,6 +38,8 @@ class StaffMembersModel extends FlutterFlowModel<StaffMembersWidget> {
 
   // Stores action output result for [Custom Action - haatCanManageMember] action in StaffMembers widget.
   bool? canManageResult;
+  // Stores action output result for [Custom Action - haatChangeStaffBranch] action in Container widget.
+  bool? moved;
   // Stores action output result for [Bottom Sheet - RemoveMember] action in Text widget.
   bool? removed;
 

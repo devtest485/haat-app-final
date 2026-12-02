@@ -32,6 +32,8 @@ class HomeScreenModel extends FlutterFlowModel<HomeScreenWidget> {
 
   bool isBalanceVisible = true;
 
+  bool switchd = false;
+
   List<dynamic> transactions = [];
   void addToTransactions(dynamic item) => transactions.add(item);
   void removeFromTransactions(dynamic item) => transactions.remove(item);

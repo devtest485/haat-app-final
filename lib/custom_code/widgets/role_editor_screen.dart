@@ -37,7 +37,9 @@ class RoleEditorScreen extends StatefulWidget {
 
   final double? width;
   final double? height;
-  final RoleInfo? template;
+
+  /// The role to copy or change, as the roles list gives it (a map), or null.
+  final dynamic template;
   final bool editing;
 
   @override
@@ -65,7 +67,11 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
   String? _loadError;
   bool _saving = false;
 
-  RoleInfo? get _template => widget.template;
+  RoleInfo? get _template => widget.template is Map
+      ? RoleInfo.fromData(Map<String, dynamic>.from(widget.template as Map))
+      : widget.template is RoleInfo
+          ? widget.template as RoleInfo
+          : null;
 
   @override
   void initState() {
