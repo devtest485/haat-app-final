@@ -544,10 +544,11 @@ class _AddProductBarState extends State<AddProductBar>
     );
   }
 
-  /// The grid's products; the cart's, when the page passes none.
+  /// The grid's products; the cart's, when the page passes none. Out-of-stock ones are
+  /// left out, as they are on the grid itself.
   List<Widget> _peekCards() {
     final cart = widget.cart?.toList() ?? [];
-    final products = (widget.products ?? const []).toList();
+    final products = sellableProducts(widget.products);
 
     if (products.isNotEmpty) {
       return [

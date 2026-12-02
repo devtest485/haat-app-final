@@ -94,18 +94,14 @@ class _RoleAccessDetailsState extends State<RoleAccessDetails> {
     final role = _role;
     if (role == null) return const SizedBox.shrink();
 
-    final theme = FlutterFlowTheme.of(context);
     final language = languageNow;
     final scope = _scopes.where((s) => s.key == role.scope).firstOrNull;
     final granted = {...role.permissions};
-    final groups = groupPermissions(
-      (_catalogue ?? const <PermissionInfo>[])
-          .where((p) => granted.contains(p.key))
-          .toList(),
-      language,
-    );
+    final groups =
+        groupPermissions(_catalogue ?? const <PermissionInfo>[], language);
     final mayCopy = _mine.contains('role:create');
     final mayEdit = _mine.contains('role:update');
+    final mayChange = role.isSystem ? mayCopy : mayEdit;
 
     return Directionality(
       textDirection: readingDirection,
@@ -143,10 +139,11 @@ class _RoleAccessDetailsState extends State<RoleAccessDetails> {
             if (mayCopy)
               _action(tr('Duplicate', 'نسخ'), () => _open(editing: false)),
           ] else if (mayEdit) ...[
+            const SizedBox(height: 12),
             _action(tr('Edit permissions', 'تعديل الصلاحيات'),
                 () => _open(editing: true)),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           if (_catalogue == null)
             Text(tr('Loading…', 'جارٍ التحميل…'), style: inter(13))
           else if (groups.isEmpty)
@@ -154,39 +151,28 @@ class _RoleAccessDetailsState extends State<RoleAccessDetails> {
                 style: inter(13, color: mutedInk)),
           for (final group in groups) ...[
             Padding(
-              padding: const EdgeInsets.only(top: 6, bottom: 6),
+              padding: const EdgeInsets.only(top: 8, bottom: 4),
               child:
-                  Text(group.title, style: inter(14, weight: FontWeight.w700)),
+                  Text(group.title, style: inter(16, weight: FontWeight.w700)),
             ),
-            for (final section in group.sections)
+            for (final section in group.sections) ...[
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(section.title,
-                        style: inter(12,
-                            weight: FontWeight.w600, color: mutedInk)),
-                    const SizedBox(height: 2),
-                    for (final permission in section.permissions)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(Icons.check_rounded,
-                                size: 16, color: theme.success),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(permission.labelIn(language),
-                                  style: inter(13, weight: FontWeight.w500)),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
+                padding: const EdgeInsets.only(top: 8, bottom: 2),
+                child: Text(section.title,
+                    style:
+                        inter(12, weight: FontWeight.w600, color: mutedInk)),
               ),
+              for (var i = 0; i < section.permissions.length; i++) ...[
+                if (i > 0)
+                  const Divider(height: 1, thickness: 1, color: hairline),
+                _permissionRow(
+                  section.permissions[i],
+                  on: granted.contains(section.permissions[i].key),
+                  language: language,
+                  onTap: mayChange ? () => _open(editing: !role.isSystem) : null,
+                ),
+              ],
+            ],
           ],
           const SizedBox(height: 10),
         ],
@@ -194,13 +180,59 @@ class _RoleAccessDetailsState extends State<RoleAccessDetails> {
     );
   }
 
+  /// One permission and whether this role has it. The switch only shows the answer: a tap
+  /// goes to the editor, where a copy (built-in) or the role itself can be changed.
+  Widget _permissionRow(
+    PermissionInfo permission, {
+    required bool on,
+    required String language,
+    required VoidCallback? onTap,
+  }) =>
+      InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(permission.labelIn(language),
+                        style: inter(14, weight: FontWeight.w500)),
+                    if (permission.sensitive)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(tr('Sensitive', 'حساسة'),
+                            style: inter(11.5, color: const Color(0xFFB7791F))),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              IgnorePointer(
+                child: AccessSwitch(value: on, onChanged: (_) {}),
+              ),
+            ],
+          ),
+        ),
+      );
+
   Widget _action(String label, VoidCallback onTap) => Padding(
         padding: const EdgeInsets.only(top: 8),
-        child: GestureDetector(
-          onTap: onTap,
-          child: Text(label,
-              style: inter(13, weight: FontWeight.w700, color: Colors.black)
-                  .copyWith(decoration: TextDecoration.underline)),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: GestureDetector(
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.black),
+                borderRadius: BorderRadius.circular(100),
+              ),
+              child: Text(label, style: inter(13, weight: FontWeight.w600)),
+            ),
+          ),
         ),
       );
 }

@@ -486,7 +486,7 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
               ],
             ),
           ),
-          Switch.adaptive(
+          AccessSwitch(
             value: on,
             onChanged: may && !_saving
                 ? (value) => setState(() {
@@ -495,7 +495,6 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
                           : _selected.remove(permission.key);
                     })
                 : null,
-            activeTrackColor: accentGreen,
           ),
         ],
       ),

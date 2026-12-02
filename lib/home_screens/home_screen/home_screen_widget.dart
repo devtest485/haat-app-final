@@ -162,9 +162,10 @@ class _HomeScreenWidgetState extends State<HomeScreenWidget>
             duration: Duration(milliseconds: 4000),
             callback: (timer) async {
               if (_model.banners.length > 1) {
+                // Always the next page to the right: after the last banner the first one
+                // slides in from the right, it does not wind back through all of them.
                 await _model.pageViewController?.animateToPage(
-                  functions.nextPageIndex(
-                      _model.pageViewCurrentIndex, _model.banners.length),
+                  _model.pageViewCurrentIndex + 1,
                   duration: Duration(milliseconds: 500),
                   curve: Curves.ease,
                 );
@@ -247,7 +248,7 @@ class _HomeScreenWidgetState extends State<HomeScreenWidget>
       decoration: BoxDecoration(),
       child: Builder(
         builder: (context) {
-          if (_model.switchd == false) {
+          if (FFAppState().homeBusinessTab == false) {
             return Container(
               width: double.infinity,
               height: double.infinity,
@@ -262,7 +263,7 @@ class _HomeScreenWidgetState extends State<HomeScreenWidget>
                       children: [
                         Padding(
                           padding: EdgeInsetsDirectional.fromSTEB(
-                              0.0, 0.0, 0.0, 180.0),
+                              0.0, 0.0, 0.0, 104.0),
                           child: Column(
                             mainAxisSize: MainAxisSize.max,
                             children: [
@@ -569,7 +570,7 @@ class _HomeScreenWidgetState extends State<HomeScreenWidget>
                                                     highlightColor:
                                                         Colors.transparent,
                                                     onTap: () async {
-                                                      _model.switchd = true;
+                                                      FFAppState().homeBusinessTab = true;
                                                       safeSetState(() {});
                                                       _model.tabSummary =
                                                           await actions
@@ -1609,18 +1610,31 @@ class _HomeScreenWidgetState extends State<HomeScreenWidget>
                                                         controller: _model
                                                                 .pageViewController ??=
                                                             PageController(
-                                                                initialPage: max(
-                                                                    0,
-                                                                    min(
-                                                                        0,
-                                                                        bannerItem.length -
-                                                                            1))),
+                                                                // Starts in the middle of a
+                                                                // very long loop of the same
+                                                                // banners, on the first one.
+                                                                initialPage: bannerItem
+                                                                            .length >
+                                                                        1
+                                                                    ? (5000 ~/
+                                                                            bannerItem
+                                                                                .length) *
+                                                                        bannerItem
+                                                                            .length
+                                                                    : 0),
                                                         scrollDirection:
                                                             Axis.horizontal,
-                                                        itemCount:
-                                                            bannerItem.length,
+                                                        itemCount: bannerItem
+                                                                    .length >
+                                                                1
+                                                            ? 10000
+                                                            : bannerItem.length,
                                                         itemBuilder: (context,
-                                                            bannerItemIndex) {
+                                                            bannerPage) {
+                                                          final bannerItemIndex =
+                                                              bannerPage %
+                                                                  bannerItem
+                                                                      .length;
                                                           final bannerItemItem =
                                                               bannerItem[
                                                                   bannerItemIndex];
@@ -2035,7 +2049,7 @@ class _HomeScreenWidgetState extends State<HomeScreenWidget>
                                                   highlightColor:
                                                       Colors.transparent,
                                                   onTap: () async {
-                                                    _model.switchd = false;
+                                                    FFAppState().homeBusinessTab = false;
                                                     safeSetState(() {});
                                                   },
                                                   child: Container(

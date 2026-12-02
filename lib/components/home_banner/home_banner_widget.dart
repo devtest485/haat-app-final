@@ -155,7 +155,7 @@ class _HomeBannerWidgetState extends State<HomeBannerWidget> {
                           ),
                           Padding(
                             padding: EdgeInsetsDirectional.fromSTEB(
-                                0.0, 8.0, 0.0, 8.0),
+                                0.0, 3.0, 0.0, 13.0),
                             child: Builder(
                               builder: (context) {
                                 final dot = functions

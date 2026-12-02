@@ -440,14 +440,24 @@ class _CustomBottombarState extends State<CustomBottombar>
             setState(() => _pageKeys[_currentIndex]++);
           },
           notificationPredicate: (_) => true,
-          child: IndexedStack(
-            index: _currentIndex,
-            children: [
-              _buildPage(0),
-              _buildPage(1),
-              _buildPage(2),
-              _buildPage(3),
-            ],
+          // A page whose content fits the screen does not scroll, but a pull down on it
+          // must still reach the RefreshIndicator above: its scroll views are left
+          // "always scrollable", which adds the pull and no scrolling.
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(
+              physics: AlwaysScrollableScrollPhysics(
+                parent: ScrollConfiguration.of(context).getScrollPhysics(context),
+              ),
+            ),
+            child: IndexedStack(
+              index: _currentIndex,
+              children: [
+                _buildPage(0),
+                _buildPage(1),
+                _buildPage(2),
+                _buildPage(3),
+              ],
+            ),
           ),
         ),
         // Bottom bar har tab par show hota hai — keyboard khula ho to nahi.

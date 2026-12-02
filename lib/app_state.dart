@@ -146,6 +146,17 @@ class FFAppState extends ChangeNotifier {
     _mfaToken = value;
   }
 
+  /// Whether Home shows My Business instead of My Money.
+  ///
+  /// Kept here and not on the page, because pull-to-refresh and coming back to
+  /// Home rebuild the page and would put it back on My Money. Not saved: a new
+  /// start opens on My Money.
+  bool _homeBusinessTab = false;
+  bool get homeBusinessTab => _homeBusinessTab;
+  set homeBusinessTab(bool value) {
+    _homeBusinessTab = value;
+  }
+
   /// True once the user has reached the home screen at least once.
   ///
   /// Switches the app from the first-time welcome to the returning-user login

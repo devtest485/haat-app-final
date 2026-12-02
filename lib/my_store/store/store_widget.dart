@@ -208,14 +208,16 @@ class _StoreWidgetState extends State<StoreWidget> {
                                       ),
                                       Padding(
                                         padding: EdgeInsetsDirectional.fromSTEB(
-                                            10.0, 10.0, 0.0, 0.0),
+                                            24.0, 10.0, 24.0, 0.0),
                                         child: Container(
+                                          width: double.infinity,
                                           decoration: BoxDecoration(),
                                           child: Column(
                                             mainAxisSize: MainAxisSize.max,
                                             children: [
                                               Text(
                                                 widget!.description!,
+                                                textAlign: TextAlign.center,
                                                 style: FlutterFlowTheme.of(
                                                         context)
                                                     .bodyMedium

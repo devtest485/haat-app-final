@@ -215,6 +215,29 @@ class AccessButton extends StatelessWidget {
   }
 }
 
+/// The app's toggle: a black track with a white thumb when on, a light track when off —
+/// the one the Biometric login row and the Role & access sheet use.
+class AccessSwitch extends StatelessWidget {
+  const AccessSwitch({super.key, required this.value, this.onChanged});
+
+  final bool value;
+
+  /// Null greys the switch out.
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => Switch.adaptive(
+        value: value,
+        onChanged: onChanged,
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        activeTrackColor: Colors.black,
+        activeThumbColor: Colors.white,
+        inactiveTrackColor: const Color(0xFFE6E6EA),
+        inactiveThumbColor: Colors.white,
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      );
+}
+
 /// A small coloured tag, as the payout list uses for a status.
 class AccessPill extends StatelessWidget {
   const AccessPill(this.text, this.color, {super.key});

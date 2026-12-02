@@ -68,6 +68,8 @@ export '/custom_code/actions/haat_transfer_fingerprint.dart'
     show haatTransferFingerprint;
 export '/custom_code/actions/haat_request_stand.dart' show haatRequestStand;
 export '/custom_code/actions/haat_open_my_qr.dart' show haatOpenMyQr;
+export '/custom_code/actions/haat_open_role_editor.dart'
+    show haatOpenRoleEditor;
 export '/custom_code/actions/haat_open_pay_scanner.dart'
     show haatOpenPayScanner;
 export '/custom_code/actions/haat_open_payment_request.dart'
