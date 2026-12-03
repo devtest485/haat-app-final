@@ -119,14 +119,17 @@ class BankLinkFlow {
     final number = first?.displayNumber ?? '';
     final bank = first?.label ?? '';
     final holder = first?.holderName ?? '';
+    final cif = first?.cif ?? '';
 
     if (FFAppState().sibAccount != number ||
         FFAppState().sibBank != bank ||
-        FFAppState().sibHolder != holder) {
+        FFAppState().sibHolder != holder ||
+        FFAppState().sibCif != cif) {
       FFAppState().update(() {
         FFAppState().sibAccount = number;
         FFAppState().sibBank = bank;
         FFAppState().sibHolder = holder;
+        FFAppState().sibCif = cif;
       });
     }
   }
@@ -138,6 +141,7 @@ class BankLinkFlow {
       FFAppState().sibAccount = '';
       FFAppState().sibBank = '';
       FFAppState().sibHolder = '';
+      FFAppState().sibCif = '';
     });
     clear();
   }

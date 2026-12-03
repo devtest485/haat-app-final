@@ -395,6 +395,14 @@ class FFAppState extends ChangeNotifier {
     _sibBank = value;
   }
 
+  /// The bank's customer number (CIF) for the linked account — empty while none is
+  /// linked. The Transfer sheet shows it under "To my bank account".
+  String _sibCif = '';
+  String get sibCif => _sibCif;
+  set sibCif(String value) {
+    _sibCif = value;
+  }
+
   /// What the Link your SIB account screens carry from one to the next: the account or
   /// customer number as typed, the phone in international form, where the code went, the
   /// code itself while no SMS provider sends it, and what the bank holds to confirm.

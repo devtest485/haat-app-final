@@ -124,12 +124,17 @@ class LinkedBank {
     required this.holderName,
     required this.currency,
     this.accountType = 'current',
+    this.cif = '',
   });
 
   final String id;
   final String institutionCode;
   final String institutionName;
   final String accountNumber;
+
+  /// The bank's customer number, the same on each account the customer holds there.
+  /// Empty when the server did not send it.
+  final String cif;
 
   /// `current`, `savings` or `business`.
   final String accountType;
@@ -155,6 +160,7 @@ class LinkedBank {
       institutionCode: text(data['institutionCode']),
       institutionName: text(data['institutionName']),
       accountNumber: text(data['accountNumber']),
+      cif: text(data['cif']),
       accountType: text(data['accountType']).isEmpty
           ? 'current'
           : text(data['accountType']),

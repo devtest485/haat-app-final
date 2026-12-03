@@ -2,6 +2,7 @@ import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
 import 'dart:ui';
+import '/flutter_flow/custom_functions.dart' as functions;
 import '/custom_code/actions/index.dart' as actions;
 import '/index.dart';
 import 'package:flutter/gestures.dart';
@@ -214,10 +215,43 @@ class _MethodSelectionWidgetState extends State<MethodSelectionWidget> {
                               hoverColor: Colors.transparent,
                               highlightColor: Colors.transparent,
                               onTap: () async {
-                                await actions.haatOpenPayout(
-                                  context,
-                                  widget!.fundsAmount,
-                                );
+                                if (FFAppState().sibAccount == '') {
+                                  // Not linked yet: the link screens, drawn white from here.
+                                  FFAppState().saibLight = true;
+                                  context.pushNamed(SAIBLinkWidget.routeName);
+                                } else {
+                                  // Linked: straight to Review Details with the amount
+                                  // already chosen, like any other send.
+                                  context.pushNamed(
+                                    PaymentReviewWidget.routeName,
+                                    queryParameters: {
+                                      'by': serializeParam(
+                                        'bank',
+                                        ParamType.String,
+                                      ),
+                                      'value': serializeParam(
+                                        FFAppState()
+                                            .sibAccount
+                                            .replaceAll(' ', ''),
+                                        ParamType.String,
+                                      ),
+                                      'via': serializeParam(
+                                        '${FFAppState().sibBank} ${FFAppState().sibAccount}',
+                                        ParamType.String,
+                                      ),
+                                      'name': serializeParam(
+                                        FFAppState().sibHolder,
+                                        ParamType.String,
+                                      ),
+                                      'amount': serializeParam(
+                                        widget!.fundsAmount,
+                                        ParamType.String,
+                                      ),
+                                    }.withoutNulls,
+                                  );
+
+                                  Navigator.pop(context);
+                                }
                               },
                               child: Container(
                                 width: double.infinity,
@@ -296,7 +330,11 @@ class _MethodSelectionWidgetState extends State<MethodSelectionWidget> {
                                                         ),
                                               ),
                                               Text(
-                                                'HAAT sends it from your wallet',
+                                                functions.sibSheetSubtitle(
+                                                  FFAppState().sibAccount,
+                                                  FFAppState().sibBank,
+                                                  FFAppState().sibCif,
+                                                )!,
                                                 style: FlutterFlowTheme.of(
                                                         context)
                                                     .bodyMedium
@@ -350,6 +388,10 @@ class _MethodSelectionWidgetState extends State<MethodSelectionWidget> {
                                       'BBAN',
                                       ParamType.String,
                                     ),
+                                    'amount': serializeParam(
+                                      widget!.fundsAmount,
+                                      ParamType.String,
+                                    ),
                                   }.withoutNulls,
                                 );
 
@@ -401,7 +443,7 @@ class _MethodSelectionWidgetState extends State<MethodSelectionWidget> {
                                                 CrossAxisAlignment.start,
                                             children: [
                                               Text(
-                                                'From Haat Banks',
+                                                'To Local Bank',
                                                 style:
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
@@ -431,7 +473,7 @@ class _MethodSelectionWidgetState extends State<MethodSelectionWidget> {
                                                         ),
                                               ),
                                               Text(
-                                                'Add money from HAAT network banks',
+                                                'Send money to BBAN number',
                                                 style: FlutterFlowTheme.of(
                                                         context)
                                                     .bodyMedium

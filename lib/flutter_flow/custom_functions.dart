@@ -12,6 +12,7 @@ export '/custom_code/functions/is_category_selected.dart';
 export '/custom_code/functions/check_length.dart';
 export '/custom_code/functions/strip_at.dart';
 export '/custom_code/functions/bban_line.dart';
+export '/custom_code/functions/sib_sheet_subtitle.dart';
 export '/custom_code/functions/handle_button_label.dart';
 export '/custom_code/functions/transaction_amount.dart';
 export '/custom_code/functions/transaction_is_incoming.dart';

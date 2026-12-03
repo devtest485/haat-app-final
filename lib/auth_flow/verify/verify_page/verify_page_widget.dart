@@ -300,6 +300,7 @@ class _VerifyPageWidgetState extends State<VerifyPageWidget> {
                               hoverColor: Colors.transparent,
                               highlightColor: Colors.transparent,
                               onTap: () async {
+                                FFAppState().saibLight = false;
                                 context.pushNamed(SAIBLinkWidget.routeName);
                               },
                               child: Container(
@@ -315,7 +316,7 @@ class _VerifyPageWidgetState extends State<VerifyPageWidget> {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Text(
-                                      'Link my SAIB account',
+                                      'Link my SIB account',
                                       style: FlutterFlowTheme.of(context)
                                           .bodyMedium
                                           .override(
