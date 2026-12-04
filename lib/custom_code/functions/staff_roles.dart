@@ -17,6 +17,7 @@ List<dynamic> staffRoles(List<dynamic>? roles) {
           r is Map &&
           r["scope"] != "platform" &&
           r["scope"] != "institution" &&
-          r["key"] != "business_owner")
+          r["key"] != "business_owner" &&
+          r["enabled"] != false)
       .toList();
 }

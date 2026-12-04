@@ -35,6 +35,7 @@ export '/custom_code/widgets/payout_approvals_screen.dart'
     show PayoutApprovalsScreen;
 export '/custom_code/widgets/audit_trail_screen.dart' show AuditTrailScreen;
 export '/custom_code/widgets/role_editor_screen.dart' show RoleEditorScreen;
+export '/custom_code/widgets/roles_manage_screen.dart' show RolesManageScreen;
 export '/custom_code/widgets/role_access_details.dart' show RoleAccessDetails;
 export '/custom_code/widgets/refund_limits_screen.dart' show RefundLimitsScreen;
 export '/custom_code/widgets/team_tools_button.dart' show TeamToolsButton;

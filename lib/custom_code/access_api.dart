@@ -90,6 +90,14 @@ class AccessApi {
         parse: (_) => true,
       );
 
+  /// Switches a role on or off for this business. Needs `role:update`.
+  Future<ApiResult<bool>> setRoleEnabled(String roleId, bool enabled) =>
+      _client.patch(
+        '/rbac/roles/$roleId/enabled',
+        body: {'enabled': enabled},
+        parse: (_) => true,
+      );
+
   /// What the business's own team has done, newest first. Needs `audit_log:read`.
   ///
   /// [action] is an exact key from a previous page's [AuditPage.actions].
@@ -327,6 +335,7 @@ class RoleInfo {
     required this.description,
     required this.scope,
     required this.isSystem,
+    this.enabled = true,
     required this.permissions,
   });
 
@@ -341,6 +350,10 @@ class RoleInfo {
 
   /// Built in: the same for every business, and read-only.
   final bool isSystem;
+
+  /// Switched on for this business. A role that is off is not offered when giving
+  /// someone a role, and the server refuses a new grant of it.
+  final bool enabled;
   final List<String> permissions;
 
   String nameIn(String languageCode) => _pick(languageCode, name, nameAr);
@@ -353,6 +366,7 @@ class RoleInfo {
         description: _text(data['description']),
         scope: _text(data['scope']),
         isSystem: data['isSystem'] == true,
+        enabled: data['enabled'] != false,
         permissions: (data['permissions'] is List
                 ? data['permissions'] as List
                 : const [])

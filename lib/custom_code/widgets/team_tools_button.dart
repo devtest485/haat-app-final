@@ -77,6 +77,15 @@ class _TeamToolsButtonState extends State<TeamToolsButton> {
           ),
         if (_mine.contains('role:read'))
           _Tool(
+            Icons.toggle_on_outlined,
+            const Color(0xFF6B4FA0),
+            tr('Roles', 'الأدوار'),
+            tr('Switch roles on or off for your staff',
+                'فعّل الأدوار أو عطّلها لموظفيك'),
+            () => const RolesManageScreen(),
+          ),
+        if (_mine.contains('role:read'))
+          _Tool(
             Icons.payments_outlined,
             const Color(0xFFB7791F),
             tr('Refund limits', 'حدود الاسترداد'),

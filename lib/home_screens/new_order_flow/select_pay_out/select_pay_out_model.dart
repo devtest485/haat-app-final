@@ -22,8 +22,6 @@ class SelectPayOutModel extends FlutterFlowModel<SelectPayOutWidget> {
   dynamic? confirmedQRpayOutPage;
   // Stores action output result for [Custom Action - haatConfirmItsYou] action in Container widget.
   dynamic? confirmedLinkPayOutPage;
-  // Stores action output result for [Custom Action - haatConfirmItsYou] action in Container widget.
-  dynamic? confirmedInvoice;
 
   @override
   void initState(BuildContext context) {}

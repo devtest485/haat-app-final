@@ -6,6 +6,8 @@ import '/custom_code/widgets/index.dart'; // Imports other custom widgets
 import '/custom_code/actions/index.dart'; // Imports custom actions
 import '/flutter_flow/custom_functions.dart'; // Imports custom functions
 import 'package:flutter/material.dart' hide RepeatMode;
+import 'dart:ui' as ui;
+import 'package:google_fonts/google_fonts.dart';
 // Begin custom widget code
 // DO NOT REMOVE OR MODIFY THE CODE ABOVE!
 
@@ -193,6 +195,8 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.editing) return _wizard(context);
+
     final theme = FlutterFlowTheme.of(context);
     final catalogue = _catalogue;
 
@@ -246,21 +250,8 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
       children: [
         _summaryCard(),
         const SizedBox(height: 24),
-        if (!widget.editing) ...[
-          _heading(1, tr('Details', 'التفاصيل'),
-              tr('How the role is named.', 'كيف يُسمّى الدور.')),
-          _detailsCard(theme),
-          const SizedBox(height: 28),
-          _heading(
-              2,
-              tr('Reach', 'المدى'),
-              tr('What people with this role can see.',
-                  'ما يمكن لأصحاب هذا الدور رؤيته.')),
-          _reachCard(),
-          const SizedBox(height: 28),
-        ],
         _heading(
-          widget.editing ? 1 : 3,
+          1,
           tr('Permissions', 'الصلاحيات'),
           tr('Switch on what this role may do.',
               'فعّل ما يُسمح لهذا الدور بفعله.'),
@@ -280,6 +271,304 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
       ],
     );
   }
+
+  // ── Create wizard ─────────────────────────────────────────────────────────────
+  //
+  // Making a role is a run of short steps, laid out like adding a staff member: a progress
+  // line, a back arrow, a big title, then one thing to fill in. Name first, then the
+  // description and reach, then the permissions one group at a time (sales, customers
+  // and on, in the order the server names them).
+
+  int _step = 0;
+
+  TextStyle _mont(double size, FontWeight weight, Color color,
+          {double? height}) =>
+      GoogleFonts.montserrat(
+        fontSize: size,
+        fontWeight: weight,
+        color: color,
+        height: height,
+        letterSpacing: 0.0,
+      );
+
+  /// The permission groups that get a step: every group the person may grant something
+  /// from, or that a copied role already uses.
+  List<PermissionGroup> get _stepGroups {
+    final catalogue = _catalogue;
+    if (catalogue == null) return const [];
+
+    return [
+      for (final group in groupPermissions(catalogue, languageNow))
+        if (group.sections.any((s) => s.permissions
+            .any((p) => _mayGrant(p.key) || _selected.contains(p.key))))
+          group,
+    ];
+  }
+
+  bool get _nameStepReady =>
+      _name.text.trim().length >= 2 &&
+      _nameAr.text.trim().length >= 2 &&
+      _key != null;
+
+  void _back() {
+    if (_step == 0) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() {
+        _step--;
+        _error = null;
+      });
+    }
+  }
+
+  Widget _wizard(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    final groups = _stepGroups;
+    final total = 2 + groups.length;
+    final step = _step.clamp(0, total - 1);
+    final onGroup = step >= 2 ? groups[step - 2] : null;
+    final last = _catalogue != null && step == total - 1;
+
+    final canContinue = switch (step) {
+      0 => _nameStepReady,
+      1 => _scope != null && _catalogue != null,
+      _ => !last || _ready,
+    };
+
+    final (String title, String subtitle) = switch (step) {
+      0 => (
+          tr('Role name', 'اسم الدور'),
+          tr('Give the role a name your team will recognise, in English and Arabic.',
+              'أعطِ الدور اسمًا يعرفه فريقك، بالإنجليزية والعربية.'),
+        ),
+      1 => (
+          tr('Description', 'الوصف'),
+          tr('Say what the role is for, and how far it can see.',
+              'اذكر الغرض من الدور ومدى ما يمكنه رؤيته.'),
+        ),
+      _ => (
+          onGroup!.title,
+          tr('Switch on what this role may do in ${onGroup.title}.',
+              'فعّل ما يُسمح لهذا الدور بفعله في ${onGroup.title}.'),
+        ),
+    };
+
+    return Directionality(
+      textDirection: readingDirection,
+      child: PopScope(
+        canPop: step == 0,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _back();
+        },
+        child: Scaffold(
+          backgroundColor: theme.secondaryBackground,
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 15),
+              child: Column(
+                children: [
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      for (var i = 0; i < total; i++) ...[
+                        if (i > 0) const SizedBox(width: 4),
+                        Expanded(
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            height: 3,
+                            decoration: BoxDecoration(
+                              color: i <= step
+                                  ? theme.primaryBackground
+                                  : const Color(0x26000000),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 19),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: InkWell(
+                      onTap: _back,
+                      child: Icon(Icons.arrow_back,
+                          size: 24, color: theme.primaryBackground),
+                    ),
+                  ),
+                  const SizedBox(height: 19),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title,
+                              style: _mont(30, FontWeight.w600,
+                                  theme.primaryBackground)),
+                          const SizedBox(height: 9),
+                          Text(subtitle,
+                              style: _mont(15, FontWeight.normal,
+                                  const Color(0x67000000),
+                                  height: 1.4)),
+                          const SizedBox(height: 24),
+                          if (step == 0) ..._nameStep(theme),
+                          if (step == 1) ..._descriptionStep(theme),
+                          if (onGroup != null) ..._groupStep(onGroup, theme),
+                          if (_loadError != null) ...[
+                            const SizedBox(height: 12),
+                            AccessNotice(_loadError!, theme.error),
+                          ],
+                          const SizedBox(height: 16),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    AccessNotice(_error!, theme.error),
+                    const SizedBox(height: 10),
+                  ],
+                  if (last && _selected.isEmpty) ...[
+                    Text(
+                      tr('Switch on at least one permission to create the role.',
+                          'فعّل صلاحية واحدة على الأقل لإنشاء الدور.'),
+                      style: _mont(12.5, FontWeight.w500, mutedInk),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(106),
+                      onTap: !canContinue || _saving
+                          ? null
+                          : () {
+                              if (last) {
+                                _save();
+                              } else {
+                                setState(() {
+                                  _step = step + 1;
+                                  _error = null;
+                                });
+                              }
+                            },
+                      child: Container(
+                        width: double.infinity,
+                        height: 50,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: canContinue && !_saving
+                              ? theme.primaryBackground
+                              : const Color(0xFFD9D9D9),
+                          borderRadius: BorderRadius.circular(106),
+                        ),
+                        child: Text(
+                          _saving
+                              ? tr('Saving…', 'جارٍ الحفظ…')
+                              : last
+                                  ? tr('Create role', 'إنشاء الدور')
+                                  : tr('Continue', 'متابعة'),
+                          style: _mont(18, FontWeight.w600, theme.primaryText),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// A field in the staff screens' style: a hairline box that turns black once its value
+  /// is good.
+  Widget _box(TextEditingController controller,
+          {required String hint,
+          required bool good,
+          int lines = 1,
+          ui.TextDirection? direction}) =>
+      Container(
+        constraints: BoxConstraints(minHeight: lines > 1 ? 104 : 52),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        alignment: AlignmentDirectional.centerStart,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: good
+                ? FlutterFlowTheme.of(context).primaryBackground
+                : const Color(0xFFD9D9D9),
+          ),
+        ),
+        child: TextField(
+          controller: controller,
+          textDirection: direction,
+          minLines: lines,
+          maxLines: lines,
+          keyboardType:
+              lines > 1 ? TextInputType.multiline : TextInputType.text,
+          textCapitalization: TextCapitalization.sentences,
+          style: _mont(15, FontWeight.w500,
+              FlutterFlowTheme.of(context).primaryBackground),
+          decoration: InputDecoration(
+            isDense: true,
+            border: InputBorder.none,
+            hintText: hint,
+            hintStyle: _mont(15, FontWeight.w500, const Color(0x44000000)),
+            contentPadding: const EdgeInsets.symmetric(vertical: 16),
+          ),
+        ),
+      );
+
+  Widget _fieldLabel(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 9),
+        child: Text(text,
+            style: _mont(13, FontWeight.w500,
+                FlutterFlowTheme.of(context).primaryBackground)),
+      );
+
+  List<Widget> _nameStep(FlutterFlowTheme theme) => [
+        _fieldLabel(tr('Role name', 'اسم الدور')),
+        _box(_name,
+            hint: 'Shift Lead',
+            good: _name.text.trim().length >= 2 && _key != null),
+        if (_name.text.trim().length >= 2 && _key == null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              tr('Use letters in the English name.',
+                  'استخدم أحرفًا في الاسم الإنجليزي.'),
+              style: _mont(12, FontWeight.w500, theme.error),
+            ),
+          ),
+        const SizedBox(height: 24),
+        _fieldLabel(tr('Role name in Arabic', 'اسم الدور بالعربية')),
+        _box(_nameAr,
+            hint: 'رئيس الوردية',
+            good: _nameAr.text.trim().length >= 2,
+            direction: ui.TextDirection.rtl),
+      ];
+
+  List<Widget> _descriptionStep(FlutterFlowTheme theme) => [
+        _fieldLabel(tr('Description (optional)', 'الوصف (اختياري)')),
+        _box(_description,
+            hint: tr('Leads the shop floor', 'يقود العمل في المتجر'),
+            good: _description.text.trim().isNotEmpty,
+            lines: 3),
+        const SizedBox(height: 28),
+        _fieldLabel(tr('Reach', 'المدى')),
+        _reachCard(),
+      ];
+
+  List<Widget> _groupStep(PermissionGroup group, FlutterFlowTheme theme) => [
+        for (final section in group.sections)
+          if (section.permissions.isNotEmpty) ...[
+            _moduleCard(group, section, section.permissions, true),
+            const SizedBox(height: 10),
+          ],
+      ];
 
   /// A black card that shows the role as it is being made: its name as typed, how far it
   /// reaches and how many permissions it holds. It is the page's one dark block.
@@ -406,30 +695,6 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
           ],
         ),
       );
-
-  Widget _detailsCard(FlutterFlowTheme theme) => AccessCard(children: [
-        AccessLabel(tr('Name', 'الاسم')),
-        AccessField(controller: _name, hint: 'Shift Lead'),
-        if (_name.text.trim().length >= 2 && _key == null)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              tr('Use letters in the English name.',
-                  'استخدم أحرفًا في الاسم الإنجليزي.'),
-              style: inter(12, color: theme.error),
-            ),
-          ),
-        const SizedBox(height: 14),
-        AccessLabel(tr('Name in Arabic', 'الاسم بالعربية')),
-        AccessField(controller: _nameAr, hint: 'رئيس الوردية'),
-        const SizedBox(height: 14),
-        AccessLabel(tr('Description (optional)', 'الوصف (اختياري)')),
-        AccessField(
-          controller: _description,
-          lines: 2,
-          hint: tr('Leads the shop floor', 'يقود العمل في المتجر'),
-        ),
-      ]);
 
   /// The reaches as one card, a choice on each row.
   Widget _reachCard() {
