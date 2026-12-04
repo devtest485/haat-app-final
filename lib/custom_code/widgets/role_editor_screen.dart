@@ -135,17 +135,19 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
     });
   }
 
-  String? get _key => roleKeyFrom(_name.text);
+  /// Fixed for the life of the screen, so a name with no Latin letters keeps one key.
+  final String _fallbackKey = 'role_${DateTime.now().millisecondsSinceEpoch}';
+
+  String? get _key =>
+      roleKeyFrom(_name.text) ??
+      (_name.text.trim().length >= 2 ? _fallbackKey : null);
 
   bool get _ready =>
       !_saving &&
       _catalogue != null &&
       _selected.isNotEmpty &&
       (widget.editing ||
-          (_name.text.trim().length >= 2 &&
-              _nameAr.text.trim().length >= 2 &&
-              _key != null &&
-              _scope != null));
+          (_name.text.trim().length >= 2 && _key != null && _scope != null));
 
   /// Held by the person making the role, or already in it: the server refuses a grant
   /// beyond what the grantor holds, so the switch is not offered for it.
@@ -167,16 +169,22 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
     ];
     final access = AuthSession.instance.access;
 
+    final started = DateTime.now();
     final ApiResult<Object> result = widget.editing
         ? await access.updateRolePermissions(_template!.id, keys)
         : await access.createRole(
             key: _key!,
             name: _name.text,
-            nameAr: _nameAr.text,
+            nameAr: _nameAr.text.trim().length >= 2 ? _nameAr.text : _name.text,
             description: _description.text,
             scope: _scope!,
             permissions: keys,
           );
+    if (!widget.editing) {
+      final left = const Duration(milliseconds: 1600) -
+          DateTime.now().difference(started);
+      if (left > Duration.zero) await Future<void>.delayed(left);
+    }
     if (!mounted) return;
 
     if (result is ApiSuccess<Object>) {
@@ -305,10 +313,7 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
     ];
   }
 
-  bool get _nameStepReady =>
-      _name.text.trim().length >= 2 &&
-      _nameAr.text.trim().length >= 2 &&
-      _key != null;
+  bool get _nameStepReady => _name.text.trim().length >= 2 && _key != null;
 
   void _back() {
     if (_step == 0) {
@@ -322,12 +327,14 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
   }
 
   Widget _wizard(BuildContext context) {
+    if (_saving) return _creatingView(context);
+
     final theme = FlutterFlowTheme.of(context);
     final groups = _stepGroups;
-    final total = 2 + groups.length;
+    final total = 3 + groups.length;
     final step = _step.clamp(0, total - 1);
-    final onGroup = step >= 2 ? groups[step - 2] : null;
     final last = _catalogue != null && step == total - 1;
+    final onGroup = step >= 2 && !last ? groups[step - 2] : null;
 
     final canContinue = switch (step) {
       0 => _nameStepReady,
@@ -338,13 +345,18 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
     final (String title, String subtitle) = switch (step) {
       0 => (
           tr('Role name', 'اسم الدور'),
-          tr('Give the role a name your team will recognise, in English and Arabic.',
-              'أعطِ الدور اسمًا يعرفه فريقك، بالإنجليزية والعربية.'),
+          tr('Give the role a name your team will recognise, and say what it is for.',
+              'أعطِ الدور اسمًا يعرفه فريقك، واذكر الغرض منه.'),
         ),
       1 => (
-          tr('Description', 'الوصف'),
-          tr('Say what the role is for, and how far it can see.',
-              'اذكر الغرض من الدور ومدى ما يمكنه رؤيته.'),
+          tr('Reach', 'المدى'),
+          tr('Choose how far the people with this role can see.',
+              'اختر مدى ما يمكن لأصحاب هذا الدور رؤيته.'),
+        ),
+      _ when last => (
+          tr('Review Details', 'مراجعة التفاصيل'),
+          tr('Check everything before the role is created. Tap a row to change it.',
+              'راجع كل شيء قبل إنشاء الدور. اضغط على صف لتغييره.'),
         ),
       _ => (
           onGroup!.title,
@@ -360,123 +372,418 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _back();
         },
-        child: Scaffold(
-          backgroundColor: theme.secondaryBackground,
-          body: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 15),
-              child: Column(
-                children: [
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      for (var i = 0; i < total; i++) ...[
-                        if (i > 0) const SizedBox(width: 4),
-                        Expanded(
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            height: 3,
-                            decoration: BoxDecoration(
-                              color: i <= step
-                                  ? theme.primaryBackground
-                                  : const Color(0x26000000),
-                              borderRadius: BorderRadius.circular(2),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 19),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: InkWell(
-                      onTap: _back,
-                      child: Icon(Icons.arrow_back,
-                          size: 24, color: theme.primaryBackground),
+        child: GestureDetector(
+          onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+          child: Scaffold(
+            backgroundColor: theme.secondaryBackground,
+            body: Column(
+              children: [
+                // The staff screens' header: the grey pattern behind the progress line,
+                // the back arrow, the title and what the step is for.
+                Container(
+                  width: double.infinity,
+                  decoration: const BoxDecoration(
+                    image: DecorationImage(
+                      fit: BoxFit.cover,
+                      image: AssetImage('assets/images/GrayPageBg.png'),
                     ),
                   ),
-                  const SizedBox(height: 19),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(15, 16, 15, 18),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          Row(
+                            children: [
+                              for (var i = 0; i < total; i++) ...[
+                                if (i > 0) const SizedBox(width: 4),
+                                Expanded(
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    height: 3,
+                                    decoration: BoxDecoration(
+                                      color: i <= step
+                                          ? theme.primaryBackground
+                                          : const Color(0x26000000),
+                                      borderRadius: BorderRadius.circular(2),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 19),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              InkWell(
+                                onTap: _back,
+                                child: Icon(Icons.arrow_back,
+                                    size: 24, color: theme.primaryBackground),
+                              ),
+                              Text(
+                                tr('Step ${step + 1} of $total',
+                                    'الخطوة ${step + 1} من $total'),
+                                style: _mont(13, FontWeight.w600,
+                                    const Color(0x8F000000)),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 19),
                           Text(title,
                               style: _mont(30, FontWeight.w600,
                                   theme.primaryBackground)),
-                          const SizedBox(height: 9),
+                          const SizedBox(height: 6),
                           Text(subtitle,
                               style: _mont(15, FontWeight.normal,
                                   const Color(0x67000000),
                                   height: 1.4)),
-                          const SizedBox(height: 24),
-                          if (step == 0) ..._nameStep(theme),
-                          if (step == 1) ..._descriptionStep(theme),
-                          if (onGroup != null) ..._groupStep(onGroup, theme),
-                          if (_loadError != null) ...[
-                            const SizedBox(height: 12),
-                            AccessNotice(_loadError!, theme.error),
-                          ],
-                          const SizedBox(height: 16),
                         ],
                       ),
                     ),
                   ),
-                  if (_error != null) ...[
-                    AccessNotice(_error!, theme.error),
-                    const SizedBox(height: 10),
-                  ],
-                  if (last && _selected.isEmpty) ...[
-                    Text(
-                      tr('Switch on at least one permission to create the role.',
-                          'فعّل صلاحية واحدة على الأقل لإنشاء الدور.'),
-                      style: _mont(12.5, FontWeight.w500, mutedInk),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(106),
-                      onTap: !canContinue || _saving
-                          ? null
-                          : () {
-                              if (last) {
-                                _save();
-                              } else {
-                                setState(() {
-                                  _step = step + 1;
-                                  _error = null;
-                                });
-                              }
-                            },
-                      child: Container(
-                        width: double.infinity,
-                        height: 50,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: canContinue && !_saving
-                              ? theme.primaryBackground
-                              : const Color(0xFFD9D9D9),
-                          borderRadius: BorderRadius.circular(106),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 15),
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const SizedBox(height: 24),
+                                if (step == 0) ..._nameStep(theme),
+                                if (step == 1) ..._reachStep(),
+                                if (onGroup != null)
+                                  ..._groupStep(onGroup, theme),
+                                if (last) ..._reviewStep(groups),
+                                if (_loadError != null) ...[
+                                  const SizedBox(height: 12),
+                                  AccessNotice(_loadError!, theme.error),
+                                ],
+                                const SizedBox(height: 16),
+                              ],
+                            ),
+                          ),
                         ),
-                        child: Text(
-                          _saving
-                              ? tr('Saving…', 'جارٍ الحفظ…')
-                              : last
-                                  ? tr('Create role', 'إنشاء الدور')
-                                  : tr('Continue', 'متابعة'),
-                          style: _mont(18, FontWeight.w600, theme.primaryText),
+                        if (_error != null) ...[
+                          AccessNotice(_error!, theme.error),
+                          const SizedBox(height: 10),
+                        ],
+                        if (last && _selected.isEmpty) ...[
+                          Text(
+                            tr('Switch on at least one permission to create the role.',
+                                'فعّل صلاحية واحدة على الأقل لإنشاء الدور.'),
+                            style: _mont(12.5, FontWeight.w500, mutedInk),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 24),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(106),
+                            onTap: !canContinue || _saving
+                                ? null
+                                : () {
+                                    if (last) {
+                                      _save();
+                                    } else {
+                                      setState(() {
+                                        _step = step + 1;
+                                        _error = null;
+                                      });
+                                    }
+                                  },
+                            child: Container(
+                              width: double.infinity,
+                              height: 50,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: canContinue && !_saving
+                                    ? theme.primaryBackground
+                                    : const Color(0xFFD9D9D9),
+                                borderRadius: BorderRadius.circular(106),
+                              ),
+                              child: Text(
+                                _saving
+                                    ? tr('Saving…', 'جارٍ الحفظ…')
+                                    : last
+                                        ? tr('Confirm', 'تأكيد')
+                                        : tr('Continue', 'متابعة'),
+                                style: _mont(
+                                    18, FontWeight.w600, theme.primaryText),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The last step: everything chosen, as one dark card for the role itself and a card per
+  /// part below it. A tap on a card goes back to the step it came from.
+  List<Widget> _reviewStep(List<PermissionGroup> groups) {
+    final language = languageNow;
+    final scope = _scopes.where((s) => s.key == _scope).firstOrNull;
+    final description = _description.text.trim();
+
+    final cards = <Widget>[];
+    for (var i = 0; i < groups.length; i++) {
+      final names = [
+        for (final section in groups[i].sections)
+          for (final p in section.permissions)
+            if (_selected.contains(p.key)) p.labelIn(language),
+      ];
+      if (names.isEmpty) continue;
+
+      cards.add(_reviewCard(
+        groups[i].title,
+        i + 2,
+        count: names.length,
+        chips: names,
+      ));
+    }
+
+    return [
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: Colors.black,
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(_initials.isEmpty ? '?' : _initials,
+                      style: _mont(16, FontWeight.w700, Colors.black)),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(_name.text.trim(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: _mont(20, FontWeight.w600, Colors.white)),
+                ),
+                InkWell(
+                  onTap: _saving ? null : () => setState(() => _step = 0),
+                  child: const Icon(Icons.edit_outlined,
+                      size: 20, color: Color(0xB3FFFFFF)),
+                ),
+              ],
+            ),
+            if (description.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(description,
+                  style: _mont(13.5, FontWeight.normal, const Color(0xB3FFFFFF),
+                      height: 1.45)),
+            ],
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _heroChip(Icons.visibility_outlined,
+                    scope?.nameIn(language) ?? '-', 1),
+                _heroChip(
+                    Icons.key_rounded,
+                    tr('${_selected.length} permissions',
+                        '${_selected.length} صلاحية'),
+                    2),
+              ],
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 18),
+      ...cards,
+      const SizedBox(height: 8),
+    ];
+  }
+
+  Widget _heroChip(IconData icon, String text, int step) => InkWell(
+        borderRadius: BorderRadius.circular(100),
+        onTap: _saving ? null : () => setState(() => _step = step),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: const Color(0x24FFFFFF),
+            borderRadius: BorderRadius.circular(100),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: Colors.white),
+              const SizedBox(width: 6),
+              Text(text, style: _mont(12.5, FontWeight.w600, Colors.white)),
+            ],
+          ),
+        ),
+      );
+
+  Widget _reviewCard(String title, int step,
+      {required int count, required List<String> chips}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: _saving ? null : () => setState(() => _step = step),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(16, 14, 14, 16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: hairline),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(title,
+                        style: _mont(15.5, FontWeight.w600, Colors.black)),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEDEDF0),
+                      borderRadius: BorderRadius.circular(100),
+                    ),
+                    child: Text('$count',
+                        style: _mont(12, FontWeight.w700, Colors.black)),
+                  ),
+                  const SizedBox(width: 10),
+                  const Icon(Icons.edit_outlined, size: 18, color: mutedInk),
                 ],
               ),
-            ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final name in chips)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF4F4F6),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.check_rounded,
+                              size: 14, color: Colors.black),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(name,
+                                style:
+                                    _mont(12.5, FontWeight.w500, Colors.black)),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The first letters of the role's name, for the mark on the loading screen.
+  String get _initials {
+    final words = _name.text
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .take(2);
+
+    return words
+        .map((w) => String.fromCharCode(w.runes.first))
+        .join()
+        .toUpperCase();
+  }
+
+  /// Shown while the role is being made, in place of the wizard: the staff screens'
+  /// "creating" mark, breathing until the page moves on.
+  Widget _creatingView(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+
+    return Directionality(
+      textDirection: readingDirection,
+      child: PopScope(
+        canPop: false,
+        child: Scaffold(
+          backgroundColor: theme.secondaryBackground,
+          body: Stack(
+            children: [
+              Container(
+                width: double.infinity,
+                height: 162,
+                decoration: const BoxDecoration(
+                  image: DecorationImage(
+                    fit: BoxFit.cover,
+                    image: AssetImage('assets/images/GrayPageBg.png'),
+                  ),
+                ),
+              ),
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 320,
+                      height: 320,
+                      child: StaffCreatingPulse(
+                        width: 320,
+                        height: 320,
+                        initials: _initials,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(15, 15, 15, 0),
+                      child: Text(
+                        tr('Creating the role, we are setting up its permissions…',
+                            'جارٍ إنشاء الدور وإعداد صلاحياته…'),
+                        textAlign: TextAlign.center,
+                        style: _mont(
+                            15, FontWeight.w500, theme.primaryBackground,
+                            height: 1.4),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -531,44 +838,54 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
 
   List<Widget> _nameStep(FlutterFlowTheme theme) => [
         _fieldLabel(tr('Role name', 'اسم الدور')),
-        _box(_name,
-            hint: 'Shift Lead',
-            good: _name.text.trim().length >= 2 && _key != null),
-        if (_name.text.trim().length >= 2 && _key == null)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              tr('Use letters in the English name.',
-                  'استخدم أحرفًا في الاسم الإنجليزي.'),
-              style: _mont(12, FontWeight.w500, theme.error),
-            ),
-          ),
+        _box(_name, hint: 'Shift Lead', good: _name.text.trim().length >= 2),
         const SizedBox(height: 24),
-        _fieldLabel(tr('Role name in Arabic', 'اسم الدور بالعربية')),
-        _box(_nameAr,
-            hint: 'رئيس الوردية',
-            good: _nameAr.text.trim().length >= 2,
-            direction: ui.TextDirection.rtl),
-      ];
-
-  List<Widget> _descriptionStep(FlutterFlowTheme theme) => [
         _fieldLabel(tr('Description (optional)', 'الوصف (اختياري)')),
         _box(_description,
             hint: tr('Leads the shop floor', 'يقود العمل في المتجر'),
             good: _description.text.trim().isNotEmpty,
             lines: 3),
-        const SizedBox(height: 28),
-        _fieldLabel(tr('Reach', 'المدى')),
-        _reachCard(),
       ];
 
-  List<Widget> _groupStep(PermissionGroup group, FlutterFlowTheme theme) => [
-        for (final section in group.sections)
-          if (section.permissions.isNotEmpty) ...[
-            _moduleCard(group, section, section.permissions, true),
-            const SizedBox(height: 10),
+  List<Widget> _reachStep() => [_reachCard()];
+
+  List<Widget> _groupStep(PermissionGroup group, FlutterFlowTheme theme) {
+    final all = [
+      for (final section in group.sections) ...section.permissions,
+    ];
+    final on = all.where((p) => _selected.contains(p.key)).length;
+
+    return [
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: on > 0 ? Colors.black : const Color(0xFFEDEDF0),
+          borderRadius: BorderRadius.circular(100),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.check_circle_rounded,
+                size: 16, color: on > 0 ? Colors.white : mutedInk),
+            const SizedBox(width: 8),
+            Text(
+              tr('$on of ${all.length} permissions on',
+                  '$on من ${all.length} صلاحية مفعّلة'),
+              style: _mont(
+                  12.5, FontWeight.w600, on > 0 ? Colors.white : mutedInk),
+            ),
           ],
-      ];
+        ),
+      ),
+      const SizedBox(height: 16),
+      for (final section in group.sections)
+        if (section.permissions.isNotEmpty) ...[
+          _moduleCard(group, section, section.permissions, true, wizard: true),
+          const SizedBox(height: 14),
+        ],
+      const SizedBox(height: 8),
+    ];
+  }
 
   /// A black card that shows the role as it is being made: its name as typed, how far it
   /// reaches and how many permissions it holds. It is the page's one dark block.
@@ -696,7 +1013,7 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
         ),
       );
 
-  /// The reaches as one card, a choice on each row.
+  /// The reaches as separate cards with a gap between, a choice on each.
   Widget _reachCard() {
     if (_scopes.isEmpty) {
       return Padding(
@@ -705,21 +1022,24 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
       );
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: hairline),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          for (var i = 0; i < _scopes.length; i++) ...[
-            if (i > 0) const Divider(height: 1, thickness: 1, color: hairline),
-            _scopeOption(_scopes[i]),
-          ],
+    return Column(
+      children: [
+        for (var i = 0; i < _scopes.length; i++) ...[
+          if (i > 0) const SizedBox(height: 12),
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: _scopes[i].key == _scope ? Colors.black : hairline,
+                width: _scopes[i].key == _scope ? 1.4 : 1,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: _scopeOption(_scopes[i]),
+          ),
         ],
-      ),
+      ],
     );
   }
 
@@ -888,7 +1208,8 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
   /// One module as a card that folds open: its name, how many of its permissions are on,
   /// and one switch for the lot (everything in it the person may grant).
   Widget _moduleCard(PermissionGroup group, PermissionSection section,
-      List<PermissionInfo> shown, bool searching) {
+      List<PermissionInfo> shown, bool searching,
+      {bool wizard = false}) {
     final id = '${group.domain}/${section.title}';
     final open = searching || _opened.contains(id);
     final grantable = [
@@ -904,6 +1225,14 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: hairline),
+        boxShadow: wizard
+            ? const [
+                BoxShadow(
+                    color: Color(0x0A000000),
+                    blurRadius: 12,
+                    offset: Offset(0, 4))
+              ]
+            : null,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -923,7 +1252,9 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(section.title,
-                            style: inter(15, weight: FontWeight.w600)),
+                            style: wizard
+                                ? _mont(15.5, FontWeight.w600, Colors.black)
+                                : inter(15, weight: FontWeight.w600)),
                         const SizedBox(height: 2),
                         Text(
                           tr('$on of ${section.permissions.length} on',
@@ -934,7 +1265,32 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
                       ],
                     ),
                   ),
-                  if (grantable.length > 1)
+                  if (wizard && grantable.length > 1)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(100),
+                      onTap: _saving
+                          ? null
+                          : () => setState(() {
+                                allOn
+                                    ? _selected.removeAll(grantable)
+                                    : _selected.addAll(grantable);
+                              }),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: const Color(0xFFD9D9DE)),
+                          borderRadius: BorderRadius.circular(100),
+                        ),
+                        child: Text(
+                          allOn
+                              ? tr('Clear', 'مسح')
+                              : tr('Select all', 'تحديد الكل'),
+                          style: _mont(12, FontWeight.w600, Colors.black),
+                        ),
+                      ),
+                    )
+                  else if (grantable.length > 1)
                     AccessSwitch(
                       value: allOn,
                       onChanged: _saving
@@ -983,14 +1339,32 @@ class _RoleEditorScreenState extends State<RoleEditorScreen> {
                     style: inter(14.5, weight: FontWeight.w500)),
                 if (permission.sensitive || !may)
                   Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      !may
-                          ? tr('You do not hold this yourself',
-                              'أنت لا تملك هذه الصلاحية بنفسك')
-                          : tr('Sensitive', 'حساسة'),
-                      style: inter(11.5,
-                          color: !may ? theme.error : const Color(0xFFB7791F)),
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                            !may
+                                ? Icons.lock_outline_rounded
+                                : Icons.shield_outlined,
+                            size: 13,
+                            color:
+                                !may ? theme.error : const Color(0xFFB7791F)),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            !may
+                                ? tr('You do not hold this yourself',
+                                    'أنت لا تملك هذه الصلاحية بنفسك')
+                                : tr('Sensitive · be careful who gets it',
+                                    'حساسة · انتبه لمن تمنحها'),
+                            style: inter(11.5,
+                                color: !may
+                                    ? theme.error
+                                    : const Color(0xFFB7791F)),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
               ],
