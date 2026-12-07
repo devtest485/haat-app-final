@@ -403,7 +403,7 @@ class _PasswardLoginWidgetState extends State<PasswardLoginWidget> {
                                                                         cursorColor:
                                                                             FlutterFlowTheme.of(context).primaryText,
                                                                         enableInteractiveSelection:
-                                                                            false,
+                                                                            true,
                                                                         validator: _model
                                                                             .usernameMobilenumberTextControllerValidator
                                                                             .asValidator(context),
@@ -620,7 +620,7 @@ class _PasswardLoginWidgetState extends State<PasswardLoginWidget> {
                                                                         cursorColor:
                                                                             FlutterFlowTheme.of(context).primaryText,
                                                                         enableInteractiveSelection:
-                                                                            false,
+                                                                            true,
                                                                         validator: _model
                                                                             .passwordTextControllerValidator
                                                                             .asValidator(context),

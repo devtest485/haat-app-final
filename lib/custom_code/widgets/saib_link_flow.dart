@@ -22,6 +22,9 @@ import '/custom_code/bank_link_flow.dart';
 
 enum _Step { details, code, choose, confirm }
 
+/// SIB texts a 4-digit code; the backend checks the same length.
+const int _otpLength = 4;
+
 /// Linking the business's account at SIB, start to finish, on one screen.
 ///
 /// Five things happen, in this order: the person types the customer or account number
@@ -194,7 +197,7 @@ class _SaibLinkFlowState extends State<SaibLinkFlow> {
   }
 
   Future<void> _verify() async {
-    if (_busy || _code.length != 6) return;
+    if (_busy || _code.length != _otpLength) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
@@ -512,13 +515,15 @@ class _SaibLinkFlowState extends State<SaibLinkFlow> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _heading('6-digit code', 'Enter the code SIB sent to $_maskedPhone'),
+        _heading('$_otpLength-digit code',
+            'Enter the code SIB sent to $_maskedPhone'),
         const SizedBox(height: 24),
         SizedBox(
           height: 62,
           child: OtpVerify(
             width: double.infinity,
             height: 62,
+            otpLength: _otpLength,
             autoFocus: true,
             useLightStyle: _light,
             hasError: _codeWrong,
@@ -672,7 +677,7 @@ class _SaibLinkFlowState extends State<SaibLinkFlow> {
 
   bool get _ready => switch (_step) {
         _Step.details => _canAsk,
-        _Step.code => _code.length == 6,
+        _Step.code => _code.length == _otpLength,
         _Step.choose => _chosen.isNotEmpty,
         _Step.confirm => true,
       };

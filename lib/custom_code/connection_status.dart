@@ -22,7 +22,9 @@ class ConnectionStatus {
   final ValueNotifier<bool> offline = ValueNotifier(false);
 
   static const Duration _every = Duration(seconds: 10);
-  static const Duration _probeTimeout = Duration(seconds: 5);
+  static const Duration _probeTimeout = Duration(seconds: 8);
+  static const Duration _retryAfter = Duration(seconds: 2);
+  static const int _attempts = 3;
 
   Timer? _timer;
   AppLifecycleListener? _lifecycle;
@@ -66,18 +68,25 @@ class ConnectionStatus {
     final uri = Uri.parse(ApiConfig.baseUrl);
     final port = uri.hasPort ? uri.port : (uri.scheme == 'https' ? 443 : 80);
 
-    try {
-      final socket =
-          await Socket.connect(uri.host, port, timeout: _probeTimeout);
-      socket.destroy();
-      offline.value = false;
+    // One failed connect is not proof of anything — a mobile network drops a packet
+    // or a radio hands over between towers. The server is tried again before the
+    // no-internet screen is allowed to cover the app.
+    for (var attempt = 1; attempt <= _attempts; attempt++) {
+      try {
+        final socket =
+            await Socket.connect(uri.host, port, timeout: _probeTimeout);
+        socket.destroy();
+        offline.value = false;
 
-      return true;
-    } catch (_) {
-      offline.value = true;
-
-      return false;
+        return true;
+      } catch (_) {
+        if (attempt < _attempts) await Future.delayed(_retryAfter);
+      }
     }
+
+    offline.value = true;
+
+    return false;
   }
 
   void dispose() {
