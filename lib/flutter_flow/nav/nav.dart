@@ -366,7 +366,12 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: PasswardLoginWidget.routeName,
           path: PasswardLoginWidget.routePath,
-          builder: (context, params) => PasswardLoginWidget(),
+          builder: (context, params) => PasswardLoginWidget(
+            company: params.getParam(
+              'company',
+              ParamType.bool,
+            ),
+          ),
         ),
         FFRoute(
           name: SuccessWidget.routeName,

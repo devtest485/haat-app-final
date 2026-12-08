@@ -14,7 +14,15 @@ import 'passward_login_model.dart';
 export 'passward_login_model.dart';
 
 class PasswardLoginWidget extends StatefulWidget {
-  const PasswardLoginWidget({super.key});
+  const PasswardLoginWidget({
+    super.key,
+    bool? company,
+  }) : this.company = company ?? false;
+
+  /// Opened from Company login: staff sign in with the username their company gave
+  /// them, so the field takes letters. Otherwise it is a mobile number and the number
+  /// pad opens.
+  final bool company;
 
   static String routeName = 'PasswardLogin';
   static String routePath = '/passwardLogin';
@@ -143,7 +151,9 @@ class _PasswardLoginWidgetState extends State<PasswardLoginWidget> {
                                                 CrossAxisAlignment.start,
                                             children: [
                                               Text(
-                                                'Login to your account',
+                                                widget.company
+                                                    ? 'Company login'
+                                                    : 'Login to your account',
                                                 style:
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
@@ -173,7 +183,9 @@ class _PasswardLoginWidgetState extends State<PasswardLoginWidget> {
                                                         ),
                                               ),
                                               Text(
-                                                'Enter your username or mobile number, and your password.',
+                                                widget.company
+                                                    ? 'Enter the username your company gave you, and your password.'
+                                                    : 'Enter your mobile number and your password.',
                                                 style:
                                                     FlutterFlowTheme.of(context)
                                                         .bodyMedium
@@ -246,7 +258,9 @@ class _PasswardLoginWidgetState extends State<PasswardLoginWidget> {
                                                                           0.0,
                                                                           12.0),
                                                                   child: Text(
-                                                                    'Username/ Mobile number',
+                                                                    widget.company
+                                                                        ? 'Username'
+                                                                        : 'Mobile number',
                                                                     style: FlutterFlowTheme.of(
                                                                             context)
                                                                         .bodyMedium
@@ -329,7 +343,9 @@ class _PasswardLoginWidgetState extends State<PasswardLoginWidget> {
                                                                                 fontStyle: FlutterFlowTheme.of(context).labelMedium.fontStyle,
                                                                               ),
                                                                           hintText:
-                                                                              'Username or mobile number',
+                                                                              widget.company
+                                                                                  ? 'Your username'
+                                                                                  : 'Your mobile number',
                                                                           hintStyle: FlutterFlowTheme.of(context)
                                                                               .labelMedium
                                                                               .override(
@@ -398,8 +414,9 @@ class _PasswardLoginWidgetState extends State<PasswardLoginWidget> {
                                                                               fontWeight: FlutterFlowTheme.of(context).bodyMedium.fontWeight,
                                                                               fontStyle: FlutterFlowTheme.of(context).bodyMedium.fontStyle,
                                                                             ),
-                                                                        keyboardType:
-                                                                            (FFKeyboardType.text).flutterValue,
+                                                                        keyboardType: widget.company
+                                                                            ? TextInputType.text
+                                                                            : TextInputType.phone,
                                                                         cursorColor:
                                                                             FlutterFlowTheme.of(context).primaryText,
                                                                         enableInteractiveSelection:

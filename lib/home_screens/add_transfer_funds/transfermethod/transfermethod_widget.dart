@@ -479,6 +479,9 @@ class _TransfermethodWidgetState extends State<TransfermethodWidget> {
                                                                             required isFocused,
                                                                             maxLength}) =>
                                                                         null,
+                                                                    keyboardType:
+                                                                        TextInputType
+                                                                            .number,
                                                                     cursorColor:
                                                                         FlutterFlowTheme.of(context)
                                                                             .primaryBackground,

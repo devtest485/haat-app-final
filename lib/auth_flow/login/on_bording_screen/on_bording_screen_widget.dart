@@ -365,6 +365,47 @@ class _OnBordingScreenWidgetState extends State<OnBordingScreenWidget>
                         ),
                       ).animateOnPageLoad(
                           animationsMap['containerOnPageLoadAnimation3']!),
+                      // Staff sign in with the username their company gave them, so their
+                      // page opens the full keyboard; Login above is for mobile numbers.
+                      Semantics(
+                        button: true,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(8.0),
+                          onTap: () async {
+                            context.pushNamed(
+                              PasswardLoginWidget.routeName,
+                              queryParameters: {
+                                'company': serializeParam(
+                                  true,
+                                  ParamType.bool,
+                                ),
+                              }.withoutNulls,
+                            );
+                          },
+                          child: Container(
+                            height: 44.0,
+                            padding: EdgeInsetsDirectional.fromSTEB(
+                                12.0, 0.0, 12.0, 0.0),
+                            alignment: AlignmentDirectional(0.0, 0.0),
+                            child: Text(
+                              'Company login',
+                              textAlign: TextAlign.center,
+                              style: FlutterFlowTheme.of(context)
+                                  .titleMedium
+                                  .override(
+                                    font: GoogleFonts.montserrat(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    color: Color(0xD9FFFFFF),
+                                    fontSize: 15.0,
+                                    letterSpacing: 0.0,
+                                    fontWeight: FontWeight.w600,
+                                    decoration: TextDecoration.underline,
+                                  ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ].divide(SizedBox(height: 12.0)),
                   ),
                 ),
