@@ -1,5 +1,6 @@
 import '/backend/api_requests/api_calls.dart';
 import '/components/transfer_auth_widget.dart';
+import '/custom_code/payout_flow.dart';
 import '/flutter_flow/ff_builtin_enums.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
@@ -47,6 +48,54 @@ class _PaymentReviewWidgetState extends State<PaymentReviewWidget> {
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
+  /// Sending to the linked bank account, which has a bank and a fee of its own to show.
+  bool get _toBank => widget.by == 'bank';
+
+  /// What the fee rules would charge for this amount; null until known.
+  String? _feeLine;
+
+  /// One label-and-value row of the review, drawn like the others.
+  Widget _reviewRow(String title, String value) {
+    final theme = FlutterFlowTheme.of(context);
+
+    return Container(
+      width: double.infinity,
+      height: 65.0,
+      decoration: BoxDecoration(color: Color(0xFFFAFAFA)),
+      child: Padding(
+        padding: EdgeInsets.all(8.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: theme.bodyMedium.override(
+                font: GoogleFonts.montserrat(fontWeight: FontWeight.w600),
+                color: theme.primaryBackground,
+                fontSize: 15.0,
+                letterSpacing: 0.0,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(0.0, 8.0, 0.0, 0.0),
+              child: Text(
+                value,
+                style: theme.bodyMedium.override(
+                  font: GoogleFonts.montserrat(),
+                  color: Color(0xFF484848),
+                  fontSize: 12.0,
+                  letterSpacing: 0.0,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -75,6 +124,14 @@ class _PaymentReviewWidgetState extends State<PaymentReviewWidget> {
           '0',
         );
         safeSetState(() {});
+
+        if (_toBank) {
+          final minor = functions.toMinorUnits(widget.amount, _model.currency);
+          if (minor != null && minor.isNotEmpty) {
+            final line = await PayoutFlow.feeLine(minor, _model.currency);
+            if (mounted) safeSetState(() => _feeLine = line);
+          }
+        }
       }
     });
   }
@@ -399,7 +456,9 @@ class _PaymentReviewWidgetState extends State<PaymentReviewWidget> {
                                                       .fromSTEB(
                                                           0.0, 8.0, 0.0, 0.0),
                                                   child: Text(
-                                                    '${widget!.name} · ${widget!.via}',
+                                                    _toBank
+                                                        ? widget!.name
+                                                        : '${widget!.name} · ${widget!.via}',
                                                     style: FlutterFlowTheme.of(
                                                             context)
                                                         .bodyMedium
@@ -440,6 +499,12 @@ class _PaymentReviewWidgetState extends State<PaymentReviewWidget> {
                                         ),
                                       ),
                                     ),
+                                    if (_toBank) ...[
+                                      _reviewRow(
+                                          'Account details', FFAppState().sibAccount),
+                                      _reviewRow(
+                                          'Bank name', FFAppState().sibBank),
+                                    ],
                                     Container(
                                       width: double.infinity,
                                       height: 65.0,
@@ -591,7 +656,8 @@ class _PaymentReviewWidgetState extends State<PaymentReviewWidget> {
                                                       .fromSTEB(
                                                           0.0, 8.0, 0.0, 0.0),
                                                   child: Text(
-                                                    'Set by your bank, shown on the receipt',
+                                                    _feeLine ??
+                                                        'Set by your bank, shown on the receipt',
                                                     style: FlutterFlowTheme.of(
                                                             context)
                                                         .bodyMedium

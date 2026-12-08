@@ -66,6 +66,35 @@ class PayoutFlow {
   static String _money(String minor, String currency) =>
       formatMinor(minor, currency).replaceFirst(RegExp(r'^[A-Z]{3}\s+'), '');
 
+  /// The fee line for Review Details: "Fee SDG 5.00", "No fee", or the server's reason when
+  /// the amount would be refused. Null when it could not be worked out, so the screen
+  /// keeps its general wording rather than showing a wrong figure.
+  static Future<String?> feeLine(String amountMinor, String currency) async {
+    final session = AuthSession.instance;
+    final amount = BigInt.tryParse(amountMinor.trim());
+    if (amount == null) return null;
+
+    final wallet = await session.wallet.get();
+    final line = wallet is ApiSuccess<Wallet>
+        ? wallet.value.lines.where((l) => l.currency == currency).firstOrNull
+        : null;
+    if (line == null) return null;
+
+    final result = await session.payouts.quote(
+      institutionId: line.institutionId,
+      currency: currency,
+      amountMinor: amount,
+    );
+
+    return switch (result) {
+      ApiSuccess<PayoutQuote>(:final value) => value.feeMinor > BigInt.zero
+          ? '$currency ${_money(value.feeMinor.toString(), currency)}'
+          : 'No fee',
+      ApiFailure<PayoutQuote>() => result.messageIn(session.languageCode),
+      ApiUnreachable<PayoutQuote>() => null,
+    };
+  }
+
   /// Asks for the payout and turns the answer into what the status screens read.
   ///
   /// A wrong passcode is not a failed transfer, only a message for the passcode sheet:

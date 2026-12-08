@@ -194,6 +194,31 @@ String? approvalBadge(Payout payout, String languageCode) {
   }
 }
 
+/// What a payout of a given size would cost, from `POST /payouts/quote`, before the person
+/// confirms it. Nothing is set aside by asking.
+class PayoutQuote {
+  const PayoutQuote({
+    required this.currency,
+    required this.amountMinor,
+    required this.feeMinor,
+    required this.totalMinor,
+  });
+
+  final String currency;
+  final BigInt amountMinor;
+  final BigInt feeMinor;
+
+  /// Amount and fee together — what would leave the available balance.
+  final BigInt totalMinor;
+
+  factory PayoutQuote.fromData(Map<String, dynamic> data) => PayoutQuote(
+        currency: data['currency'] as String? ?? 'SDG',
+        amountMinor: Payout._minor(data['amountMinor']),
+        feeMinor: Payout._minor(data['feeMinor']),
+        totalMinor: Payout._minor(data['totalMinor']),
+      );
+}
+
 /// Everything an approver is shown before deciding, from `GET /payouts/:id/approval`.
 ///
 /// A branch manager can approve a payout without being allowed to view bank accounts or
@@ -274,6 +299,24 @@ class PayoutApi {
             .whereType<Map<String, dynamic>>()
             .map(Payout.fromData)
             .toList(),
+      );
+
+  /// The fee [amountMinor] would be charged, for the review screen. Refused the way
+  /// asking would be — below the minimum, past the daily cap — with the reason in the
+  /// message, so the person reads it before sending.
+  Future<ApiResult<PayoutQuote>> quote({
+    required String institutionId,
+    required String currency,
+    required BigInt amountMinor,
+  }) =>
+      _client.post(
+        '/payouts/quote',
+        body: {
+          'institutionId': institutionId,
+          'currency': currency,
+          'amountMinor': amountMinor.toString(),
+        },
+        parse: (envelope) => PayoutQuote.fromData(envelope.object),
       );
 
   /// Asks for [amountMinor] to be sent to the account given.

@@ -55,4 +55,22 @@ void main() {
           PayoutStatus.requested);
     });
   });
+
+  group('PayoutQuote.fromData', () {
+    test('reads the fee and the total as exact integers', () {
+      final quote = PayoutQuote.fromData({
+        'currency': 'SDG',
+        'amountMinor': '500000',
+        'feeMinor': '5000',
+        'totalMinor': '505000',
+      });
+
+      expect(quote.feeMinor, BigInt.from(5000));
+      expect(quote.totalMinor, BigInt.from(505000));
+    });
+
+    test('reads a missing fee as none', () {
+      expect(PayoutQuote.fromData({'currency': 'SDG'}).feeMinor, BigInt.zero);
+    });
+  });
 }
