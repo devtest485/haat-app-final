@@ -13,6 +13,7 @@ import '/custom_code/api_result.dart';
 import '/custom_code/kyc_api.dart';
 import '/custom_code/auth_session.dart';
 import '/custom_code/actions/run_kyc_capture.dart';
+import '/custom_code/uqudo_capture.dart';
 
 /// Runs identity verification end to end, and returns what happened as one word.
 ///
@@ -89,19 +90,43 @@ Future<String> haatRunKyc(BuildContext context, String documentType) async {
     return outcome(kycFailed, opened.messageIn(session.languageCode));
   }
 
-  final capture = await runKycCapture(
-    context,
-    opened.value.baseUrl,
-    opened.value.sessionToken,
-    document,
+  // The backend says which provider is switched on, and that one's SDK runs.
+  // Uqudo's session id only exists once its SDK has finished, so it is carried
+  // back to the backend with the request for the verdict.
+  String? providerSessionId;
+
+  if (opened.value.isUqudo) {
+    final capture = await runUqudoCapture(
+      token: opened.value.sessionToken,
+      nonce: opened.value.nonce,
+      documentName: document,
+    );
+
+    if (capture.status == 'CANCELLED') return outcome(kycCancelled);
+    if (capture.status != 'OK') {
+      return outcome(kycFailed, capture.message ?? '');
+    }
+
+    providerSessionId = capture.sessionId;
+  } else {
+    if (!context.mounted) return outcome(kycCancelled);
+
+    final capture = await runKycCapture(
+      context,
+      opened.value.baseUrl,
+      opened.value.sessionToken,
+      document,
+    );
+
+    // Backing out of the camera is a choice, not a failure, and nothing is said
+    // about it.
+    if (capture == 'CANCELLED') return outcome(kycCancelled);
+    if (capture != 'OK') return outcome(kycFailed, capture);
+  }
+
+  final collected = await session.kyc.collectResult(
+    providerSessionId: providerSessionId,
   );
-
-  // Backing out of the camera is a choice, not a failure, and nothing is said
-  // about it.
-  if (capture == 'CANCELLED') return outcome(kycCancelled);
-  if (capture != 'OK') return outcome(kycFailed, capture);
-
-  final collected = await session.kyc.collectResult();
   if (collected is! ApiSuccess<KycProviderOutcome>) {
     return outcome(kycFailed, collected.messageIn(session.languageCode));
   }

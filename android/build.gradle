@@ -2,6 +2,8 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // Uqudo's identity SDK (uqudosdk_flutter) is published here only.
+        maven { url "https://rm.dev.uqudo.io/repository/uqudo-public/" }
     }
 }
 

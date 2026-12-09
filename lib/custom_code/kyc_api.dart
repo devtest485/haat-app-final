@@ -6,9 +6,23 @@ class KycProviderSession {
   const KycProviderSession({
     required this.sessionToken,
     required this.baseUrl,
+    this.provider = 'blink',
+    this.nonce,
     this.expiresAt,
     this.purpose,
   });
+
+  /// Which provider opened the session, `blink` or `uqudo`, so the matching SDK runs.
+  ///
+  /// A backend from before Uqudo sends nothing here, and that backend only ever had
+  /// Blink, so silence means Blink.
+  final String provider;
+
+  bool get isUqudo => provider == 'uqudo';
+
+  /// Uqudo's one-time value. The SDK writes it into its result, and the backend refuses
+  /// a result that does not carry the one it issued.
+  final String? nonce;
 
   /// Where the SDK sends the capture.
   ///
@@ -30,6 +44,8 @@ class KycProviderSession {
       KycProviderSession(
         sessionToken: data['sessionToken'] as String? ?? '',
         baseUrl: data['baseUrl'] as String? ?? '',
+        provider: data['provider'] as String? ?? 'blink',
+        nonce: data['nonce'] as String?,
         expiresAt: data['expiresAt'] as String?,
         purpose: data['purpose'] as String?,
       );
@@ -215,8 +231,18 @@ class KycApi {
   ///
   /// Safe to call repeatedly: there are no webhooks, so asking is the only way to find
   /// out, and the backend's read is idempotent.
-  Future<ApiResult<KycProviderOutcome>> collectResult() => _client.post(
+  ///
+  /// [providerSessionId] is the id Uqudo's SDK gave the finished capture. Uqudo's
+  /// session only exists once the device has run, so the backend cannot know it
+  /// otherwise; it checks the result's nonce before believing it. Blink needs none.
+  Future<ApiResult<KycProviderOutcome>> collectResult({
+    String? providerSessionId,
+  }) =>
+      _client.post(
         '/kyc/user/provider-result',
+        body: providerSessionId == null
+            ? null
+            : {'providerSessionId': providerSessionId},
         parse: (envelope) => KycProviderOutcome.fromData(envelope.object),
       );
 }
