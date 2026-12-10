@@ -306,7 +306,9 @@ Future<Map<String, dynamic>> createTapPayment(String amount) async {
   return {
     'id': r.id,
     'code': r.code,
-    'invoice': r.invoiceReference ?? r.code,
+    'invoice': r.number,
+    'invoiceNumber': r.number,
+    'invoiceReference': r.invoiceReference ?? '',
     'amount': '$whole$fraction',
     'currency': r.currency,
     'amountMinor': r.amountMinor.toString(),
@@ -476,7 +478,7 @@ Future<Map<String, dynamic>> tapToPay(
         }
         // Refused by the rules — above the admin's limit, another bank — or the
         // request ended: the red screen, saying why.
-        final invoice = _field(request, 'invoice');
+        final number = _field(request, 'invoiceNumber');
         final why = field == 'limit'
             ? _limitWords(
                 _field(data, 'detail'),
@@ -490,8 +492,7 @@ Future<Map<String, dynamic>> tapToPay(
           [
             ('Amount', _money(amountMinor, currency)),
             if (_payerLine(data).isNotEmpty) ('Customer', _payerLine(data)),
-            if (invoice.isNotEmpty && invoice != code) ('Invoice', invoice),
-            ('Request code', code),
+            ('Invoice number', number.isEmpty ? code : number),
             ('Paid by', 'Tap to pay'),
           ],
           why ?? message,
@@ -536,17 +537,17 @@ Map<String, dynamic> _received(
   dynamic payer,
 ) {
   final code = _field(request, 'code');
-  final invoice = _field(request, 'invoice');
+  final label = _field(request, 'invoiceReference');
+  final number = receipt.invoiceNumber ?? _field(request, 'invoiceNumber');
   final name = _field(payer, 'payerName');
   final mobile = _field(payer, 'payerMobileMasked');
-  final reference = receipt.transactionId.split('-').first.toUpperCase();
   final when = dateTimeFormat('d MMM y · HH:mm', receipt.occurredAt);
 
   if (receipt.isRejected) {
     return _failed(
       [
         ('Amount', _money(receipt.amountMinor, receipt.currency)),
-        ('Reference number', reference)
+        ('Invoice number', number.isEmpty ? code : number),
       ],
       receipt.reason ?? '',
     );
@@ -558,8 +559,7 @@ Map<String, dynamic> _received(
         for (final (label, value) in [
           ('Amount', _money(receipt.amountMinor, receipt.currency)),
           if (name.isNotEmpty) ('From', name),
-          ('Request code', code),
-          ('Reference number', reference),
+          ('Invoice number', number.isEmpty ? code : number),
           ('Date & Time', when),
         ])
           {'label': label, 'value': value},
@@ -571,10 +571,11 @@ Map<String, dynamic> _received(
     [
       if (name.isNotEmpty) ('Paid by', name),
       if (mobile.isNotEmpty) ('Phone', mobile),
-      if (invoice.isNotEmpty && invoice != code) ('Invoice', invoice),
-      ('Request code', code),
+      ('Invoice number', number.isEmpty ? code : number),
+      if (label.isNotEmpty) ('Invoice', label),
       ('Method', 'Tap to pay'),
-      ('Reference number', reference),
+      if (receipt.completionReference != null)
+        ('Reference number', receipt.completionReference!),
       ('Date & time', when),
     ],
     title: 'Payment received',
@@ -619,14 +620,16 @@ Future<Map<String, dynamic>> awaitTapApproval(
       WalletBalance.refreshNow();
       final name = _field(tapped, 'payerName');
       final mobile = _field(tapped, 'payerMobileMasked');
-      final invoice = now.invoiceReference;
+      final label = now.invoiceReference;
       return _outcome(
         [
           if (name.isNotEmpty) ('Paid by', name),
           if (mobile.isNotEmpty) ('Phone', mobile),
-          if (invoice != null && invoice != now.code) ('Invoice', invoice),
-          ('Request code', now.code),
+          ('Invoice number', now.number),
+          if (label != null) ('Invoice', label),
           ('Method', 'Tap to pay · approved on phone'),
+          if (now.completionReference != null)
+            ('Reference number', now.completionReference!),
           (
             'Date & time',
             dateTimeFormat('d MMM y · HH:mm', now.paidAt ?? DateTime.now())
@@ -727,8 +730,8 @@ Future<bool> _sayWhyNot(
         [
           ('Amount', amount),
           ('Paid to', name),
+          ('Invoice number', p.number),
           if (p.invoiceReference != null) ('Invoice', p.invoiceReference!),
-          ('Request code', p.code),
           ('Paid by', 'Tap to pay'),
         ],
         _refusalReason(p),
@@ -821,11 +824,13 @@ Map<String, dynamic> _sent(PaymentRequestPreview p, {required bool approved}) {
       ('Paid to', name),
       if (handle.isNotEmpty) ('Username', '@$handle'),
       if (requester.mobileMasked != null) ('Phone', requester.mobileMasked!),
+      ('Invoice number', p.number),
       if (p.invoiceReference != null) ('Invoice', p.invoiceReference!),
-      ('Request code', p.code),
       if (p.feeMinor != null && p.feeMinor! > BigInt.zero)
         ('Fee', _money(p.feeMinor!, p.currency)),
       ('Method', approved ? 'Tap to pay · approved on phone' : 'Tap to pay'),
+      if (p.completionReference != null)
+        ('Reference number', p.completionReference!),
       ('Date & time', dateTimeFormat('d MMM y · HH:mm', DateTime.now())),
     ],
     title: 'Payment sent',

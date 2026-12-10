@@ -20,6 +20,8 @@ class PaymentRequest {
     required this.status,
     this.description,
     this.invoiceReference,
+    this.invoiceNumber = '',
+    this.completionReference,
     this.expiresAt,
     this.paidAt,
     this.confirmOnPhone = false,
@@ -39,6 +41,14 @@ class PaymentRequest {
   final String status;
   final String? description;
   final String? invoiceReference;
+
+  /// The payment's own number: digits, unique across HAAT, given when it is made. Empty
+  /// only from a server that predates it, where [code] stands in.
+  final String invoiceNumber;
+
+  /// The reference number of the finished payment. Null until it is paid, and never
+  /// after a failure.
+  final String? completionReference;
   final DateTime? expiresAt;
   final DateTime? paidAt;
 
@@ -47,6 +57,9 @@ class PaymentRequest {
   final bool confirmOnPhone;
 
   bool get isPaid => status == 'paid';
+
+  /// What the screen calls the invoice number.
+  String get number => invoiceNumber.isEmpty ? code : invoiceNumber;
 
   /// The address shared and drawn in the QR. Opens HAAT on a phone that has it, and a
   /// page saying who is asking for how much on one that does not.
@@ -62,6 +75,8 @@ class PaymentRequest {
         status: data['status'] as String? ?? 'open',
         description: data['description'] as String?,
         invoiceReference: data['invoiceReference'] as String?,
+        invoiceNumber: data['invoiceNumber'] as String? ?? '',
+        completionReference: data['completionReference'] as String?,
         expiresAt:
             DateTime.tryParse(data['expiresAt'] as String? ?? '')?.toLocal(),
         paidAt: DateTime.tryParse(data['paidAt'] as String? ?? '')?.toLocal(),
@@ -126,6 +141,8 @@ class PaymentRequestPreview {
     this.totalMinor,
     this.description,
     this.invoiceReference,
+    this.invoiceNumber = '',
+    this.completionReference,
     this.expiresAt,
     this.refusal,
     this.limitReason,
@@ -146,6 +163,8 @@ class PaymentRequestPreview {
   final BigInt? totalMinor;
   final String? description;
   final String? invoiceReference;
+  final String invoiceNumber;
+  final String? completionReference;
   final DateTime? expiresAt;
   final PaymentRequester requester;
 
@@ -164,6 +183,9 @@ class PaymentRequestPreview {
 
   bool get isInvoice => channel == 'invoice';
 
+  /// What the screen calls the invoice number.
+  String get number => invoiceNumber.isEmpty ? code : invoiceNumber;
+
   factory PaymentRequestPreview.fromData(Map<String, dynamic> data) =>
       PaymentRequestPreview(
         code: data['code'] as String? ?? '',
@@ -175,6 +197,8 @@ class PaymentRequestPreview {
         totalMinor: _minorOrNull(data['totalMinor']),
         description: data['description'] as String?,
         invoiceReference: data['invoiceReference'] as String?,
+        invoiceNumber: data['invoiceNumber'] as String? ?? '',
+        completionReference: data['completionReference'] as String?,
         expiresAt:
             DateTime.tryParse(data['expiresAt'] as String? ?? '')?.toLocal(),
         payable: data['payable'] as bool? ?? false,
@@ -241,6 +265,20 @@ class PayRequestApi {
           'lines': lines,
           if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
         },
+        parse: (envelope) => PaymentRequest.fromData(envelope.object),
+      );
+
+  /// Sends the invoice for payment [id] to [customerName], due on [dueDate]
+  /// (`YYYY-MM-DD`). The payment keeps its number and its link; this only adds who it
+  /// is for and by when. Asking twice for the same payment returns the first.
+  Future<ApiResult<PaymentRequest>> sendInvoice({
+    required String id,
+    required String customerName,
+    required String dueDate,
+  }) =>
+      _client.post(
+        '/payment-requests/$id/invoice',
+        body: {'customerName': customerName, 'dueDate': dueDate},
         parse: (envelope) => PaymentRequest.fromData(envelope.object),
       );
 

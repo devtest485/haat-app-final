@@ -48,6 +48,24 @@ class _MethodSelectionWidgetState extends State<MethodSelectionWidget> {
     super.dispose();
   }
 
+  /// Whether the customer's own bank account (linked at onboarding) is known, reading
+  /// it from the server first if the app has not yet. Never opens a link screen.
+  Future<bool> _linkedAccountReady(BuildContext context) async {
+    if (FFAppState().sibAccount == '') {
+      try {
+        await actions.haatLoadBankLinks();
+      } catch (_) {}
+    }
+    if (FFAppState().sibAccount != '') return true;
+    if (context.mounted) {
+      showSnackbar(
+        context,
+        'Your bank account details could not be loaded. Please try again shortly.',
+      );
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -209,169 +227,172 @@ class _MethodSelectionWidgetState extends State<MethodSelectionWidget> {
                         child: Column(
                           mainAxisSize: MainAxisSize.max,
                           children: [
-                            // A bank account is linked at onboarding or not at all, so a
-                            // send never starts the link: the option is there only when
-                            // one is linked, and goes straight to Review Details with the
-                            // amount already chosen, like any other send.
-                            if (FFAppState().sibAccount != '')
-                              InkWell(
-                                splashColor: Colors.transparent,
-                                focusColor: Colors.transparent,
-                                hoverColor: Colors.transparent,
-                                highlightColor: Colors.transparent,
-                                onTap: () async {
-                                  context.pushNamed(
-                                    PaymentReviewWidget.routeName,
-                                    queryParameters: {
-                                      'by': serializeParam(
-                                        'bank',
-                                        ParamType.String,
-                                      ),
-                                      'value': serializeParam(
-                                        FFAppState()
-                                            .sibAccount
-                                            .replaceAll(' ', ''),
-                                        ParamType.String,
-                                      ),
-                                      'via': serializeParam(
-                                        '${FFAppState().sibBank} ${FFAppState().sibAccount}',
-                                        ParamType.String,
-                                      ),
-                                      'name': serializeParam(
-                                        FFAppState().sibHolder,
-                                        ParamType.String,
-                                      ),
-                                      'amount': serializeParam(
-                                        widget!.fundsAmount,
-                                        ParamType.String,
-                                      ),
-                                    }.withoutNulls,
-                                  );
+                            // The customer's own account, linked at onboarding: nothing
+                            // to type, straight to Review Details with its details and
+                            // the amount already chosen. A send never starts a link.
+                            InkWell(
+                              splashColor: Colors.transparent,
+                              focusColor: Colors.transparent,
+                              hoverColor: Colors.transparent,
+                              highlightColor: Colors.transparent,
+                              onTap: () async {
+                                if (!await _linkedAccountReady(context)) {
+                                  return;
+                                }
+                                if (!context.mounted) return;
 
-                                  Navigator.pop(context);
-                                },
-                                child: Container(
-                                  width: double.infinity,
-                                  height: 67.0,
-                                  decoration: BoxDecoration(
-                                    color: FlutterFlowTheme.of(context)
-                                        .secondaryBackground,
-                                    borderRadius: BorderRadius.circular(78.0),
-                                  ),
-                                  child: Padding(
-                                    padding: EdgeInsetsDirectional.fromSTEB(
-                                        10.0, 0.0, 10.0, 0.0),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.max,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Row(
-                                          mainAxisSize: MainAxisSize.max,
-                                          children: [
-                                            Padding(
-                                              padding: EdgeInsetsDirectional
-                                                  .fromSTEB(
-                                                      0.0, 10.0, 0.0, 0.0),
-                                              child: Container(
-                                                width: 45.46,
-                                                height: 45.46,
-                                                decoration: BoxDecoration(
-                                                  image: DecorationImage(
-                                                    fit: BoxFit.cover,
-                                                    image: Image.asset(
-                                                      'assets/images/AminBank.png',
-                                                    ).image,
-                                                  ),
-                                                  shape: BoxShape.circle,
-                                                ),
-                                                alignment: AlignmentDirectional(
-                                                    0.0, 0.0),
-                                              ),
-                                            ),
-                                            Column(
-                                              mainAxisSize: MainAxisSize.max,
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  'To my bank account',
-                                                  style: FlutterFlowTheme.of(
-                                                          context)
-                                                      .bodyMedium
-                                                      .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FontWeight.w500,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
-                                                        color: FlutterFlowTheme
-                                                                .of(context)
-                                                            .primaryBackground,
-                                                        fontSize: 15.0,
-                                                        letterSpacing: 0.0,
-                                                        fontWeight:
-                                                            FontWeight.w500,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .bodyMedium
-                                                                .fontStyle,
-                                                      ),
-                                                ),
-                                                Text(
-                                                  functions.sibSheetSubtitle(
-                                                    FFAppState().sibAccount,
-                                                    FFAppState().sibBank,
-                                                    FFAppState().sibCif,
-                                                  )!,
-                                                  style: FlutterFlowTheme.of(
-                                                          context)
-                                                      .bodyMedium
-                                                      .override(
-                                                        font: GoogleFonts.inter(
-                                                          fontWeight:
-                                                              FontWeight.w500,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
-                                                        color:
-                                                            Color(0xFFAAAAAA),
-                                                        fontSize: 12.0,
-                                                        letterSpacing: 0.0,
-                                                        fontWeight:
-                                                            FontWeight.w500,
-                                                        fontStyle:
-                                                            FlutterFlowTheme.of(
-                                                                    context)
-                                                                .bodyMedium
-                                                                .fontStyle,
-                                                      ),
-                                                ),
-                                              ].divide(SizedBox(height: 2.0)),
-                                            ),
-                                          ].divide(SizedBox(width: 10.0)),
-                                        ),
-                                        Icon(
-                                          Icons.keyboard_arrow_right,
-                                          color: FlutterFlowTheme.of(context)
-                                              .primaryBackground,
-                                          size: 20.0,
-                                        ),
-                                      ],
+                                context.pushNamed(
+                                  PaymentReviewWidget.routeName,
+                                  queryParameters: {
+                                    'by': serializeParam(
+                                      'bank',
+                                      ParamType.String,
                                     ),
+                                    'value': serializeParam(
+                                      FFAppState()
+                                          .sibAccount
+                                          .replaceAll(' ', ''),
+                                      ParamType.String,
+                                    ),
+                                    'via': serializeParam(
+                                      '${FFAppState().sibBank} ${FFAppState().sibAccount}',
+                                      ParamType.String,
+                                    ),
+                                    'name': serializeParam(
+                                      FFAppState().sibHolder,
+                                      ParamType.String,
+                                    ),
+                                    'amount': serializeParam(
+                                      widget!.fundsAmount,
+                                      ParamType.String,
+                                    ),
+                                  }.withoutNulls,
+                                );
+
+                                Navigator.pop(context);
+                              },
+                              child: Container(
+                                width: double.infinity,
+                                height: 67.0,
+                                decoration: BoxDecoration(
+                                  color: FlutterFlowTheme.of(context)
+                                      .secondaryBackground,
+                                  borderRadius: BorderRadius.circular(78.0),
+                                ),
+                                child: Padding(
+                                  padding: EdgeInsetsDirectional.fromSTEB(
+                                      10.0, 0.0, 10.0, 0.0),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.max,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Row(
+                                        mainAxisSize: MainAxisSize.max,
+                                        children: [
+                                          Padding(
+                                            padding:
+                                                EdgeInsetsDirectional.fromSTEB(
+                                                    0.0, 10.0, 0.0, 0.0),
+                                            child: Container(
+                                              width: 45.46,
+                                              height: 45.46,
+                                              decoration: BoxDecoration(
+                                                image: DecorationImage(
+                                                  fit: BoxFit.cover,
+                                                  image: Image.asset(
+                                                    'assets/images/AminBank.png',
+                                                  ).image,
+                                                ),
+                                                shape: BoxShape.circle,
+                                              ),
+                                              alignment: AlignmentDirectional(
+                                                  0.0, 0.0),
+                                            ),
+                                          ),
+                                          Column(
+                                            mainAxisSize: MainAxisSize.max,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'To my bank account',
+                                                style:
+                                                    FlutterFlowTheme.of(context)
+                                                        .bodyMedium
+                                                        .override(
+                                                          font:
+                                                              GoogleFonts.inter(
+                                                            fontWeight:
+                                                                FontWeight.w500,
+                                                            fontStyle:
+                                                                FlutterFlowTheme.of(
+                                                                        context)
+                                                                    .bodyMedium
+                                                                    .fontStyle,
+                                                          ),
+                                                          color: FlutterFlowTheme
+                                                                  .of(context)
+                                                              .primaryBackground,
+                                                          fontSize: 15.0,
+                                                          letterSpacing: 0.0,
+                                                          fontWeight:
+                                                              FontWeight.w500,
+                                                          fontStyle:
+                                                              FlutterFlowTheme.of(
+                                                                      context)
+                                                                  .bodyMedium
+                                                                  .fontStyle,
+                                                        ),
+                                              ),
+                                              Text(
+                                                functions.sibSheetSubtitle(
+                                                  FFAppState().sibAccount,
+                                                  FFAppState().sibBank,
+                                                  FFAppState().sibCif,
+                                                )!,
+                                                style: FlutterFlowTheme.of(
+                                                        context)
+                                                    .bodyMedium
+                                                    .override(
+                                                      font: GoogleFonts.inter(
+                                                        fontWeight:
+                                                            FontWeight.w500,
+                                                        fontStyle:
+                                                            FlutterFlowTheme.of(
+                                                                    context)
+                                                                .bodyMedium
+                                                                .fontStyle,
+                                                      ),
+                                                      color: Color(0xFFAAAAAA),
+                                                      fontSize: 12.0,
+                                                      letterSpacing: 0.0,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                      fontStyle:
+                                                          FlutterFlowTheme.of(
+                                                                  context)
+                                                              .bodyMedium
+                                                              .fontStyle,
+                                                    ),
+                                              ),
+                                            ].divide(SizedBox(height: 2.0)),
+                                          ),
+                                        ].divide(SizedBox(width: 10.0)),
+                                      ),
+                                      Icon(
+                                        Icons.keyboard_arrow_right,
+                                        color: FlutterFlowTheme.of(context)
+                                            .primaryBackground,
+                                        size: 20.0,
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
+                            ),
                             InkWell(
                               splashColor: Colors.transparent,
                               focusColor: Colors.transparent,
@@ -798,139 +819,142 @@ class _MethodSelectionWidgetState extends State<MethodSelectionWidget> {
                       return Column(
                         mainAxisSize: MainAxisSize.max,
                         children: [
-                          // Only the account linked at onboarding; adding money never
+                          // From the account linked at onboarding; adding money never
                           // starts a link.
-                          if (FFAppState().sibAccount != '')
-                            InkWell(
-                              splashColor: Colors.transparent,
-                              focusColor: Colors.transparent,
-                              hoverColor: Colors.transparent,
-                              highlightColor: Colors.transparent,
-                              onTap: () async {
-                                context.pushNamed(
-                                    BankOTPVerificationWidget.routeName);
+                          InkWell(
+                            splashColor: Colors.transparent,
+                            focusColor: Colors.transparent,
+                            hoverColor: Colors.transparent,
+                            highlightColor: Colors.transparent,
+                            onTap: () async {
+                              if (!await _linkedAccountReady(context)) return;
+                              if (!context.mounted) return;
 
-                                Navigator.pop(context);
-                              },
-                              child: Container(
-                                width: double.infinity,
-                                height: 67.0,
-                                decoration: BoxDecoration(
-                                  color: Color(0xFFFAFAFA),
-                                  borderRadius: BorderRadius.circular(78.0),
-                                ),
-                                child: Padding(
-                                  padding: EdgeInsetsDirectional.fromSTEB(
-                                      10.0, 0.0, 10.0, 0.0),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.max,
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Row(
-                                        mainAxisSize: MainAxisSize.max,
-                                        children: [
-                                          Padding(
-                                            padding:
-                                                EdgeInsetsDirectional.fromSTEB(
-                                                    0.0, 10.0, 0.0, 0.0),
-                                            child: Container(
-                                              width: 45.46,
-                                              height: 45.46,
-                                              decoration: BoxDecoration(
-                                                image: DecorationImage(
-                                                  fit: BoxFit.cover,
-                                                  image: Image.asset(
-                                                    'assets/images/AminBank.png',
-                                                  ).image,
-                                                ),
-                                                shape: BoxShape.circle,
+                              context.pushNamed(
+                                  BankOTPVerificationWidget.routeName);
+
+                              Navigator.pop(context);
+                            },
+                            child: Container(
+                              width: double.infinity,
+                              height: 67.0,
+                              decoration: BoxDecoration(
+                                color: Color(0xFFFAFAFA),
+                                borderRadius: BorderRadius.circular(78.0),
+                              ),
+                              child: Padding(
+                                padding: EdgeInsetsDirectional.fromSTEB(
+                                    10.0, 0.0, 10.0, 0.0),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.max,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Row(
+                                      mainAxisSize: MainAxisSize.max,
+                                      children: [
+                                        Padding(
+                                          padding:
+                                              EdgeInsetsDirectional.fromSTEB(
+                                                  0.0, 10.0, 0.0, 0.0),
+                                          child: Container(
+                                            width: 45.46,
+                                            height: 45.46,
+                                            decoration: BoxDecoration(
+                                              image: DecorationImage(
+                                                fit: BoxFit.cover,
+                                                image: Image.asset(
+                                                  'assets/images/AminBank.png',
+                                                ).image,
                                               ),
-                                              alignment: AlignmentDirectional(
-                                                  0.0, 0.0),
+                                              shape: BoxShape.circle,
                                             ),
+                                            alignment:
+                                                AlignmentDirectional(0.0, 0.0),
                                           ),
-                                          Column(
-                                            mainAxisSize: MainAxisSize.max,
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                'From my bank account',
-                                                style:
-                                                    FlutterFlowTheme.of(context)
-                                                        .bodyMedium
-                                                        .override(
-                                                          font: GoogleFonts
-                                                              .montserrat(
-                                                            fontWeight:
-                                                                FontWeight.w500,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
-                                                          color: FlutterFlowTheme
-                                                                  .of(context)
-                                                              .primaryBackground,
-                                                          fontSize: 15.0,
-                                                          letterSpacing: 0.0,
-                                                          fontWeight:
-                                                              FontWeight.w500,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
-                                              ),
-                                              Text(
-                                                'CIF : •••${FFAppState().sibCif.length > 4 ? FFAppState().sibCif.substring(FFAppState().sibCif.length - 4) : FFAppState().sibCif}',
-                                                style:
-                                                    FlutterFlowTheme.of(context)
-                                                        .bodyMedium
-                                                        .override(
-                                                          font: GoogleFonts
-                                                              .montserrat(
-                                                            fontWeight:
-                                                                FontWeight.w500,
-                                                            fontStyle:
-                                                                FlutterFlowTheme.of(
-                                                                        context)
-                                                                    .bodyMedium
-                                                                    .fontStyle,
-                                                          ),
-                                                          color:
-                                                              Color(0xFFAAAAAA),
-                                                          fontSize: 12.0,
-                                                          letterSpacing: 0.0,
-                                                          fontWeight:
-                                                              FontWeight.w500,
-                                                          fontStyle:
-                                                              FlutterFlowTheme.of(
-                                                                      context)
-                                                                  .bodyMedium
-                                                                  .fontStyle,
-                                                        ),
-                                              ),
-                                            ].divide(SizedBox(height: 2.0)),
-                                          ),
-                                        ].divide(SizedBox(width: 10.0)),
-                                      ),
-                                      Icon(
-                                        Icons.keyboard_arrow_right,
-                                        color: FlutterFlowTheme.of(context)
-                                            .primaryBackground,
-                                        size: 20.0,
-                                      ),
-                                    ],
-                                  ),
+                                        ),
+                                        Column(
+                                          mainAxisSize: MainAxisSize.max,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'From my bank account',
+                                              style: FlutterFlowTheme.of(
+                                                      context)
+                                                  .bodyMedium
+                                                  .override(
+                                                    font:
+                                                        GoogleFonts.montserrat(
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                      fontStyle:
+                                                          FlutterFlowTheme.of(
+                                                                  context)
+                                                              .bodyMedium
+                                                              .fontStyle,
+                                                    ),
+                                                    color: FlutterFlowTheme.of(
+                                                            context)
+                                                        .primaryBackground,
+                                                    fontSize: 15.0,
+                                                    letterSpacing: 0.0,
+                                                    fontWeight: FontWeight.w500,
+                                                    fontStyle:
+                                                        FlutterFlowTheme.of(
+                                                                context)
+                                                            .bodyMedium
+                                                            .fontStyle,
+                                                  ),
+                                            ),
+                                            Text(
+                                              functions.sibSheetSubtitle(
+                                                FFAppState().sibAccount,
+                                                FFAppState().sibBank,
+                                                FFAppState().sibCif,
+                                              )!,
+                                              style: FlutterFlowTheme.of(
+                                                      context)
+                                                  .bodyMedium
+                                                  .override(
+                                                    font:
+                                                        GoogleFonts.montserrat(
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                      fontStyle:
+                                                          FlutterFlowTheme.of(
+                                                                  context)
+                                                              .bodyMedium
+                                                              .fontStyle,
+                                                    ),
+                                                    color: Color(0xFFAAAAAA),
+                                                    fontSize: 12.0,
+                                                    letterSpacing: 0.0,
+                                                    fontWeight: FontWeight.w500,
+                                                    fontStyle:
+                                                        FlutterFlowTheme.of(
+                                                                context)
+                                                            .bodyMedium
+                                                            .fontStyle,
+                                                  ),
+                                            ),
+                                          ].divide(SizedBox(height: 2.0)),
+                                        ),
+                                      ].divide(SizedBox(width: 10.0)),
+                                    ),
+                                    Icon(
+                                      Icons.keyboard_arrow_right,
+                                      color: FlutterFlowTheme.of(context)
+                                          .primaryBackground,
+                                      size: 20.0,
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
+                          ),
                           Container(
                             width: double.infinity,
                             height: 67.0,

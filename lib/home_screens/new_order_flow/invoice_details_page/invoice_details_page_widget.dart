@@ -126,7 +126,7 @@ class _InvoiceDetailsPageWidgetState extends State<InvoiceDetailsPageWidget> {
                                       ),
                                     ),
                                     Text(
-                                      'Create invoice',
+                                      'Send invoice',
                                       style: FlutterFlowTheme.of(context)
                                           .bodyMedium
                                           .override(
@@ -729,7 +729,7 @@ class _InvoiceDetailsPageWidgetState extends State<InvoiceDetailsPageWidget> {
                               ),
                               alignment: AlignmentDirectional(0.0, 0.0),
                               child: Text(
-                                'Create invoice',
+                                'Send invoice',
                                 style: FlutterFlowTheme.of(context)
                                     .bodyMedium
                                     .override(

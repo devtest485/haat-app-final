@@ -276,7 +276,6 @@ class _SendToPersonScreenState extends State<SendToPersonScreen> {
         'Error',
         [
           ('Amount', _money(minor)),
-          ('Reference number', _short(reference)),
           ('Date & Time', _when(DateTime.now())),
           if (reason.trim().isNotEmpty) ('Reason', reason.trim()),
         ],
@@ -299,7 +298,6 @@ class _SendToPersonScreenState extends State<SendToPersonScreen> {
         'Error',
         [
           ('Amount', money),
-          ('Reference number', _short(receipt.transactionId)),
           ('Date & Time', when),
           if (receipt.reason != null && receipt.reason!.trim().isNotEmpty)
             ('Reason', receipt.reason!.trim()),
@@ -324,7 +322,6 @@ class _SendToPersonScreenState extends State<SendToPersonScreen> {
       ],
       if (receipt.note != null && receipt.note!.isNotEmpty)
         ('Note', receipt.note!),
-      ('Reference number', _short(receipt.transactionId)),
       ('Date & time', when),
     ];
 
@@ -343,7 +340,11 @@ class _SendToPersonScreenState extends State<SendToPersonScreen> {
 
     return _outcome(
       'Success',
-      lines,
+      [
+        ...lines.take(lines.length - 1),
+        ('Reference number', _short(receipt.transactionId)),
+        lines.last,
+      ],
       title: 'Money sent',
       amount: amount,
       currency: code,

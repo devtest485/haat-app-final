@@ -40,8 +40,6 @@ String _money(BigInt minor, String currency) {
   return '$whole$fraction $currency';
 }
 
-String _shortReference(String id) => id.split('-').first.toUpperCase();
-
 String _field(dynamic json, String name) {
   final value = json is Map ? json[name] : null;
   final text = value == null ? '' : '$value'.trim();
@@ -181,12 +179,14 @@ class InvoiceDraft {
 
   static void clear() => _draft = null;
 
-  /// The due day, `YYYY-MM-DD`, counted from today in Khartoum (UTC+2, no summer time).
-  String get dueDate {
-    final day = DateTime.now().toUtc().add(Duration(hours: 2, days: days));
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${day.year}-${two(day.month)}-${two(day.day)}';
-  }
+  String get dueDate => _dueDateIn(days);
+}
+
+/// The due day, `YYYY-MM-DD`, counted from today in Khartoum (UTC+2, no summer time).
+String _dueDateIn(int days) {
+  final day = DateTime.now().toUtc().add(Duration(hours: 2, days: days));
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${day.year}-${two(day.month)}-${two(day.day)}';
 }
 
 /// Makes a one-time QR ([link] false) or payment link for [amount], as typed.
@@ -206,30 +206,24 @@ Future<Map<String, dynamic>> createPayRequest({
   }
 
   final invoice = link ? InvoiceDraft.forAmount(amount) : null;
-  final slot = '$link|$minor|$currency|${invoice?.customer}|${invoice?.days}';
+  final slot = '$link|$minor|$currency';
   final reference = _createReferences[slot] ??= const Uuid().v4();
-  final created = invoice == null
-      ? await session.payRequests.create(
-          link: link,
-          amountMinor: minor,
-          currency: currency,
-          reference: reference,
-        )
-      : await session.payRequests.createInvoice(
-          customerName: invoice.customer,
-          dueDate: invoice.dueDate,
-          // The cart's products when the sale was built from them, else one line.
-          lines: SaleCart.linesFor(minor) ??
-              [
-                {
-                  'description': 'Payment',
-                  'quantity': 1,
-                  'unitAmountMinor': minor.toString(),
-                },
-              ],
-          currency: currency,
-          reference: reference,
-        );
+  var created = await session.payRequests.create(
+    link: link,
+    amountMinor: minor,
+    currency: currency,
+    reference: reference,
+  );
+  // A link made from the invoice page: send the invoice on the request just made. Every
+  // request already has its number, so this only says who it is for and by when.
+  if (invoice != null && created is ApiSuccess<PaymentRequest>) {
+    final sent = await session.payRequests.sendInvoice(
+      id: created.value.id,
+      customerName: invoice.customer,
+      dueDate: invoice.dueDate,
+    );
+    if (sent is ApiSuccess<PaymentRequest>) created = sent;
+  }
   if (created is! ApiSuccess<PaymentRequest>) {
     // Refused means nothing was made; the next try is a new request. A dropped
     // answer keeps the reference, so the retry finds the one already made.
@@ -262,7 +256,8 @@ Map<String, dynamic> _requestJson(
     'merchantName': r.merchantName,
     'initials': _initials(r.merchantName),
     'logoUrl': logoUrl,
-    'invoice': r.invoiceReference ?? r.code,
+    'invoice': r.number,
+    'invoiceNumber': r.number,
     'invoiceReference': r.invoiceReference ?? '',
     'amount': '$whole$fraction',
     'currency': r.currency,
@@ -302,8 +297,10 @@ Future<Map<String, dynamic>> awaitPayRequest(
       WalletBalance.refreshNow();
       final (whole, fraction) = splitMinor(now.amountMinor, now.currency);
       final lines = [
+        ('Invoice number', now.number),
         if (now.invoiceReference != null) ('Invoice', now.invoiceReference!),
-        ('Request code', now.code),
+        if (now.completionReference != null)
+          ('Reference number', now.completionReference!),
         ('Paid by', link ? 'Payment link' : 'QR code'),
         (
           'Date & time',
@@ -384,11 +381,193 @@ String _shareMessage(dynamic request) {
         : 'Scan the QR with HAAT, or tap to pay securely:',
     _field(request, 'link'),
     '',
+    'Invoice number: ${_field(request, 'invoiceNumber')}',
     if (_field(request, 'invoiceReference').isNotEmpty)
       'Invoice: ${_field(request, 'invoiceReference')}',
     if (expiresAt != null)
       'Valid until ${dateTimeFormat('d MMM, HH:mm', expiresAt)} · can be paid once.',
   ].join('\n');
+}
+
+/// Asks who the invoice is for and by when, sends it on [request], and offers the
+/// invoice to share. The request keeps its number and link; nothing new is made.
+Future<void> sendInvoiceFor(BuildContext context, dynamic request) async {
+  final id = _field(request, 'id');
+  if (id.isEmpty) {
+    _toast(context, 'One moment — the request is still being made.');
+    return;
+  }
+  final sent = await showModalBottomSheet<PaymentRequest>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (_) => _SendInvoiceSheet(id: id),
+  );
+  if (sent == null || !context.mounted) return;
+
+  await SharePlus.instance.share(ShareParams(
+    subject: 'Invoice ${sent.number} from ${sent.merchantName}',
+    text: _invoiceMessage(sent),
+  ));
+}
+
+String _invoiceMessage(PaymentRequest sent) => [
+      '${sent.merchantName} sent you an invoice on HAAT.',
+      '',
+      'Invoice number: ${sent.number}',
+      'Amount: ${_money(sent.amountMinor, sent.currency)}',
+      '',
+      'Pay securely in the HAAT app:',
+      sent.link,
+    ].join('\n');
+
+class _SendInvoiceSheet extends StatefulWidget {
+  const _SendInvoiceSheet({required this.id});
+
+  final String id;
+
+  @override
+  State<_SendInvoiceSheet> createState() => _SendInvoiceSheetState();
+}
+
+class _SendInvoiceSheetState extends State<_SendInvoiceSheet> {
+  final _customer = TextEditingController();
+  final _days = TextEditingController(text: '7');
+  bool _busy = false;
+  String _problem = '';
+
+  @override
+  void dispose() {
+    _customer.dispose();
+    _days.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final name = _customer.text.trim();
+    if (name.length < 2) {
+      setState(() => _problem = 'Enter the customer’s name first.');
+      return;
+    }
+    if (name.length > 120) {
+      setState(() => _problem = 'The customer’s name is too long.');
+      return;
+    }
+    final days = (int.tryParse(_days.text.trim()) ?? 7).clamp(1, 365);
+    setState(() {
+      _busy = true;
+      _problem = '';
+    });
+    final session = AuthSession.instance;
+    final result = await session.payRequests.sendInvoice(
+      id: widget.id,
+      customerName: name,
+      dueDate: _dueDateIn(days),
+    );
+    if (!mounted) return;
+    if (result is ApiSuccess<PaymentRequest>) {
+      Navigator.of(context).pop(result.value);
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _problem = result.messageIn(session.languageCode);
+    });
+  }
+
+  InputDecoration _decoration(String label) => InputDecoration(
+        labelText: label,
+        filled: true,
+        fillColor: _page,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: _hairline),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          24,
+          24,
+          24,
+          24 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Send invoice',
+              style: GoogleFonts.montserrat(
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
+                color: _ink,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Who is it for, and how many days do they have to pay?',
+              style: GoogleFonts.montserrat(fontSize: 13, color: _muted),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _customer,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              decoration: _decoration('Customer name'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _days,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: _decoration('Due in (days)'),
+            ),
+            if (_problem.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                _problem,
+                style: GoogleFonts.montserrat(
+                  fontSize: 13,
+                  color: const Color(0xFFB3261E),
+                ),
+              ),
+            ],
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: FilledButton(
+                onPressed: _busy ? null : _send,
+                style: FilledButton.styleFrom(
+                  backgroundColor: _ink,
+                  shape: const StadiumBorder(),
+                ),
+                child: _busy
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(
+                        'Send invoice',
+                        style: GoogleFonts.montserrat(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+              ),
+            ),
+          ],
+        ),
+      );
 }
 
 /// Shares the request: the QR card with a HAAT message, or the link in one.
@@ -655,7 +834,8 @@ Future<Map<String, dynamic>> previewPayRequest(String code) async {
     ].join('  ·  '),
     'logoUrl': requester.logoUrl ?? '',
     'initials': requester.initials,
-    'invoice': p.invoiceReference ?? p.code,
+    'invoice': p.number,
+    'invoiceNumber': p.number,
     'invoiceReference': p.invoiceReference ?? '',
     'amount': '$whole$fraction',
     'currency': p.currency,
@@ -787,8 +967,7 @@ Future<Map<String, dynamic>> approvePayRequest(
       'Error',
       [
         ('Amount', _field(preview, 'total')),
-        ('Request code', code),
-        ('Reference number', _shortReference(reference)),
+        ('Invoice number', _numberOf(preview)),
         ('Date & Time', dateTimeFormat('d MMM y · HH:mm', DateTime.now())),
         if (reason.trim().isNotEmpty) ('Reason', reason.trim()),
       ],
@@ -799,13 +978,19 @@ Future<Map<String, dynamic>> approvePayRequest(
   return {};
 }
 
+/// The invoice number a preview carries, or its code on a server that predates it.
+String _numberOf(dynamic preview) {
+  final number = _field(preview, 'invoiceNumber');
+
+  return number.isEmpty ? _field(preview, 'code') : number;
+}
+
 String _amountOnly(BigInt minor, String currency) {
   final (whole, fraction) = splitMinor(minor, currency);
   return '$whole$fraction';
 }
 
 Map<String, dynamic> _receiptOutcome(TransferReceipt receipt, dynamic preview) {
-  final code = _field(preview, 'code');
   final invoice = _field(preview, 'invoiceReference');
   final when = dateTimeFormat('d MMM y · HH:mm', receipt.occurredAt);
 
@@ -818,8 +1003,7 @@ Map<String, dynamic> _receiptOutcome(TransferReceipt receipt, dynamic preview) {
           ('Fee', _money(receipt.feeMinor, receipt.currency)),
         ('From', 'HAAT wallet'),
         ('Receiver Name', receipt.recipientName),
-        ('Request code', code),
-        ('Reference number', _shortReference(receipt.transactionId)),
+        ('Invoice number', receipt.invoiceNumber ?? _numberOf(preview)),
         ('Date & Time', when),
       ],
       transactionId: receipt.transactionId,
@@ -834,7 +1018,7 @@ Map<String, dynamic> _receiptOutcome(TransferReceipt receipt, dynamic preview) {
       'Error',
       [
         ('Amount', _money(receipt.amountMinor, receipt.currency)),
-        ('Reference number', _shortReference(receipt.transactionId)),
+        ('Invoice number', receipt.invoiceNumber ?? _numberOf(preview)),
         ('Date & Time', when),
         if (receipt.reason != null && receipt.reason!.trim().isNotEmpty)
           ('Reason', receipt.reason!.trim()),
@@ -851,13 +1035,14 @@ Map<String, dynamic> _receiptOutcome(TransferReceipt receipt, dynamic preview) {
       ('Paid to', receipt.recipientName),
       if (receipt.recipientUsername != null)
         ('Username', '@${receipt.recipientUsername}'),
+      ('Invoice number', receipt.invoiceNumber ?? _numberOf(preview)),
       if (invoice.isNotEmpty) ('Invoice', invoice),
-      ('Request code', code),
       if (receipt.feeMinor > BigInt.zero) ...[
         ('Fee', _money(receipt.feeMinor, receipt.currency)),
         ('Total from wallet', _money(receipt.totalMinor, receipt.currency)),
       ],
-      ('Reference number', _shortReference(receipt.transactionId)),
+      if (receipt.completionReference != null)
+        ('Reference number', receipt.completionReference!),
       ('Date & time', when),
     ],
     title: 'Payment sent',

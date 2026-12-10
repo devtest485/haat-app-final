@@ -65,9 +65,18 @@ class TransferReceipt {
     this.recipientUsername,
     this.recipientMobileMasked,
     this.note,
+    this.invoiceNumber,
+    this.completionReference,
   });
 
   final String transactionId;
+
+  /// Set on a payment of a request: the request's own number.
+  final String? invoiceNumber;
+
+  /// Set on a payment of a request once it has completed; never while held or after a
+  /// failure.
+  final String? completionReference;
 
   /// `completed`, or `held` while HAAT reviews it, or `rejected` — the money back
   /// in the wallet, with [reason] saying why.
@@ -112,6 +121,8 @@ class TransferReceipt {
         recipientUsername: data['recipientUsername'] as String?,
         recipientMobileMasked: data['recipientMobileMasked'] as String?,
         note: data['note'] as String?,
+        invoiceNumber: data['invoiceNumber'] as String?,
+        completionReference: data['completionReference'] as String?,
         occurredAt:
             DateTime.tryParse(data['occurredAt'] as String? ?? '')?.toLocal() ??
                 DateTime.now(),

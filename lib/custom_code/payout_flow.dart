@@ -20,7 +20,6 @@ import '/flutter_flow/custom_functions.dart' show formatMinor;
 class PayoutFlow {
   PayoutFlow._();
 
-  static String _short(String id) => id.split('-').first.toUpperCase();
 
   static String _when(DateTime at) => DateFormat('d MMM y · HH:mm').format(at);
 
@@ -44,7 +43,6 @@ class PayoutFlow {
     final now = DateTime.now();
     final lines = [
       _line('Amount', '$currency ${_money(amountMinor, currency)}'),
-      _line('Reference number', _short(reference)),
       _line('Date & Time', _when(now)),
       if (reason.isNotEmpty) _line('Reason', reason),
     ];
@@ -193,7 +191,6 @@ class PayoutFlow {
         _line('Fee', '$code ${_money(payout.feeMinor.toString(), code)}'),
       _line('From', 'HAAT wallet'),
       _line('To Account', target),
-      _line('Reference number', _short(payout.id)),
       _line('Receiver Name', label),
       _line('Date & Time', _when(payout.requestedAt)),
       // When the business has its own approver, HAAT does not see the payout until
@@ -253,7 +250,7 @@ class PayoutFlow {
             if (line is Map && line['label'] != 'Approval')
               Map<String, dynamic>.from(line),
           if (payout.bankReference != null)
-            {'label': 'Bank reference', 'value': payout.bankReference!},
+            {'label': 'Reference number', 'value': payout.bankReference!},
         ];
 
         return {

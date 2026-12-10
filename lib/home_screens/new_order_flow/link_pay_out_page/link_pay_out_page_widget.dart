@@ -674,6 +674,37 @@ class _LinkPayOutPageWidgetState extends State<LinkPayOutPageWidget> {
                                   ),
                                 ],
                               ),
+                              TextButton(
+                                onPressed: () async {
+                                  await actions.haatSendInvoice(
+                                    context,
+                                    _model.request,
+                                  );
+                                },
+                                child: Text(
+                                  'Send as invoice',
+                                  style: FlutterFlowTheme.of(context)
+                                      .bodyMedium
+                                      .override(
+                                        font: GoogleFonts.montserrat(
+                                          fontWeight: FontWeight.w600,
+                                          fontStyle:
+                                              FlutterFlowTheme.of(context)
+                                                  .bodyMedium
+                                                  .fontStyle,
+                                        ),
+                                        color: FlutterFlowTheme.of(context)
+                                            .primaryText,
+                                        fontSize: 15.0,
+                                        letterSpacing: 0.0,
+                                        fontWeight: FontWeight.w600,
+                                        fontStyle:
+                                            FlutterFlowTheme.of(context)
+                                                .bodyMedium
+                                                .fontStyle,
+                                      ),
+                                ),
+                              ),
                             ],
                           ),
                         ),
